@@ -1,0 +1,43 @@
+/* Shared with HumanTwin: Outfit + IBM Plex Sans KR in weight 300, hairline rules, pill buttons.
+   Own to SpaceTwin: navy ground and teal/emerald accents. */
+:root {
+  color-scheme: dark;
+  --bg: #07111f;
+  --bg-glow: #0d2036;
+  --ink: #e8f0f6;
+  --muted: #9db0c2;
+  --line: #21364d;
+  --accent: #2dd4bf;
+  --emerald: #34d399;
+}
+* { box-sizing: border-box; min-width: 0; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 0, var(--bg-glow), var(--bg) 60%) fixed;
+  color: var(--ink);
+  font: 300 16px/1.6 Outfit, 'IBM Plex Sans KR', 'Malgun Gothic', sans-serif;
+  word-break: keep-all;
+}
+main { max-width: 1080px; margin-inline: auto; padding: clamp(24px, 5vw, 64px) max(5vw, 16px); }
+h1 { font-weight: 300; font-size: clamp(40px, 6vw, 64px); line-height: 1.1; letter-spacing: -0.01em; margin: 0 0 12px; }
+h2 { font-weight: 300; font-size: clamp(22px, 2.6vw, 30px); margin: 56px 0 8px; }
+p { margin: 0 0 16px; max-width: 62ch; color: var(--muted); }
+.notice { color: var(--ink); border-block: 1px solid var(--accent); padding-block: 10px; width: fit-content; }
+button {
+  float: right; font: inherit; min-height: 44px; padding: 6px 18px; border-radius: 22px;
+  border: 1px solid var(--accent); background: transparent; color: var(--ink); cursor: pointer;
+}
+button:hover { background: var(--bg-glow); }
+:focus-visible { outline: 2px solid var(--emerald); outline-offset: 3px; }
+ol { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: minmax(0, 1fr) 8rem 9rem; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.name { font-size: 18px; }
+.step { color: var(--muted); }
+.status { color: var(--accent); text-align: right; }
+footer { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 40px; }
+a { color: var(--accent); text-underline-offset: 4px; }
+@media (max-width: 600px) {
+  li { grid-template-columns: minmax(0, 1fr) auto; }
+  .name { grid-column: 1 / -1; }
+}
