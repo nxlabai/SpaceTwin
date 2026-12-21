@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Secrets: API keys live in local env files only and never in this repository
+.env
+.env.*
+!.env.example
+
+# Measured or personal data never enters this public repository
+/data/private/
+/data/measured/
+*.private.json
+*.private.csv
+
+.DS_Store
+.idea/
+.vscode/
+.claude/

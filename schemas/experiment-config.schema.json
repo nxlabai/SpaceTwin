@@ -1,0 +1,1362 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "experimentId": {
+      "type": "string",
+      "pattern": "^EXP-\\d{8}-\\d{4}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "building": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+        },
+        "name": {
+          "type": "object",
+          "properties": {
+            "ko": {
+              "type": "string",
+              "minLength": 1
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "ko",
+            "en"
+          ],
+          "additionalProperties": false
+        },
+        "buildingType": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+        },
+        "zones": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "name": {
+                "type": "object",
+                "properties": {
+                  "ko": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "en": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "ko",
+                  "en"
+                ],
+                "additionalProperties": false
+              },
+              "zoneType": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "footprintM": {
+                "minItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "floorElevationM": {
+                "type": "number"
+              },
+              "ceilingHeightM": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "airVolumeM3": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "heatCapacityJPerK": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "zoneType",
+              "footprintM",
+              "floorElevationM",
+              "ceilingHeightM",
+              "heatCapacityJPerK"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "door",
+                  "window",
+                  "leak",
+                  "duct"
+                ]
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "areaM2": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "openFraction": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "positionM": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "flow": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "const": "prescribed"
+                      },
+                      "netM3PerH": {
+                        "type": "number"
+                      },
+                      "exchangeM3PerH": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "model",
+                      "netM3PerH",
+                      "exchangeM3PerH"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "from",
+              "to",
+              "areaM2",
+              "openFraction",
+              "positionM",
+              "flow"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "surfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "wall",
+                  "window",
+                  "roof",
+                  "floor"
+                ]
+              },
+              "zoneId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "adjacentTo": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "areaM2": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "uValueWPerM2K": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "zoneId",
+              "adjacentTo",
+              "areaM2",
+              "uValueWPerM2K"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "ventilator"
+                  },
+                  "zoneId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "positionM": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "ratedPowerW": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "supplyM3PerH": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "exhaustM3PerH": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "pm25FilterEfficiency": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "pm10FilterEfficiency": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "heatRecovery": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "moistureRecovery": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "zoneId",
+                  "positionM",
+                  "ratedPowerW",
+                  "supplyM3PerH",
+                  "exhaustM3PerH",
+                  "pm25FilterEfficiency",
+                  "pm10FilterEfficiency",
+                  "heatRecovery",
+                  "moistureRecovery"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "exhaust-fan"
+                  },
+                  "zoneId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "positionM": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "ratedPowerW": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "exhaustM3PerH": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "zoneId",
+                  "positionM",
+                  "ratedPowerW",
+                  "exhaustM3PerH"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "purifier"
+                  },
+                  "zoneId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "positionM": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "ratedPowerW": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "cadrPm25M3PerH": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "cadrPm10M3PerH": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "zoneId",
+                  "positionM",
+                  "ratedPowerW",
+                  "cadrPm25M3PerH",
+                  "cadrPm10M3PerH"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "humidifier"
+                  },
+                  "zoneId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "positionM": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "ratedPowerW": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "outputKgPerH": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "zoneId",
+                  "positionM",
+                  "ratedPowerW",
+                  "outputKgPerH"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "dehumidifier"
+                  },
+                  "zoneId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "positionM": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "ratedPowerW": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "removalKgPerH": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "zoneId",
+                  "positionM",
+                  "ratedPowerW",
+                  "removalKgPerH"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "hvac"
+                  },
+                  "zoneId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "positionM": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "ratedPowerW": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "heatingW": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "coolingW": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "zoneId",
+                  "positionM",
+                  "ratedPowerW",
+                  "heatingW",
+                  "coolingW"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "sensors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "zoneId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "quantities": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "temperature",
+                    "relativeHumidity",
+                    "humidityRatio",
+                    "pm25",
+                    "pm10",
+                    "co2",
+                    "tvoc"
+                  ]
+                }
+              },
+              "positionM": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "adapter": {
+                "type": "string",
+                "enum": [
+                  "virtual",
+                  "file",
+                  "mqtt",
+                  "rest"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "zoneId",
+              "quantities",
+              "positionM",
+              "adapter"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "name",
+        "buildingType",
+        "zones",
+        "openings",
+        "surfaces",
+        "devices",
+        "sensors"
+      ],
+      "additionalProperties": false
+    },
+    "initialState": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "zoneId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "temperatureC": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 80
+          },
+          "relativeHumidityPct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "pm25UgPerM3": {
+            "type": "number",
+            "minimum": 0
+          },
+          "pm10UgPerM3": {
+            "type": "number",
+            "minimum": 0
+          },
+          "co2Ppm": {
+            "type": "number",
+            "minimum": 0
+          },
+          "tvocUgPerM3": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "zoneId",
+          "temperatureC",
+          "relativeHumidityPct",
+          "pm25UgPerM3",
+          "pm10UgPerM3",
+          "co2Ppm",
+          "tvocUgPerM3"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "boundary": {
+      "type": "object",
+      "properties": {
+        "outdoor": {
+          "type": "object",
+          "properties": {
+            "timeS": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "temperatureC": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -60,
+                "maximum": 80
+              }
+            },
+            "relativeHumidityPct": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "pm25UgPerM3": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "pm10UgPerM3": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "co2Ppm": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "tvocUgPerM3": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "required": [
+            "timeS",
+            "temperatureC",
+            "relativeHumidityPct",
+            "pm25UgPerM3",
+            "pm10UgPerM3",
+            "co2Ppm",
+            "tvocUgPerM3"
+          ],
+          "additionalProperties": false
+        },
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "origin": {
+              "type": "string",
+              "enum": [
+                "simulated",
+                "forecast",
+                "synthetic",
+                "measured"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "quality": {
+              "type": "string",
+              "enum": [
+                "good",
+                "suspect",
+                "bad",
+                "unknown"
+              ]
+            },
+            "modelVersion": {
+              "type": "string",
+              "pattern": "^\\d+\\.\\d+\\.\\d+$"
+            }
+          },
+          "required": [
+            "origin",
+            "source",
+            "quality"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "outdoor",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "durationS": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "solver": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "implicit-euler"
+        },
+        "stepS": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "outputEveryS": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "method",
+        "stepS",
+        "outputEveryS"
+      ],
+      "additionalProperties": false
+    },
+    "parameters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "sourced",
+              "assumed",
+              "calibrated"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "value",
+          "unit",
+          "basis"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "occupants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pseudonymId": {
+            "type": "string",
+            "pattern": "^P-[A-Z0-9]{4,16}$"
+          },
+          "stays": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "startS": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "endS": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "zoneId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                }
+              },
+              "required": [
+                "startS",
+                "endS",
+                "zoneId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "pseudonymId",
+          "stays"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "scenarios": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "label": {
+            "type": "object",
+            "properties": {
+              "ko": {
+                "type": "string",
+                "minLength": 1
+              },
+              "en": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "ko",
+              "en"
+            ],
+            "additionalProperties": false
+          },
+          "controller": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "schedule"
+                  },
+                  "entries": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "startS": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "endS": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "deviceId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                        },
+                        "level": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "startS",
+                        "endS",
+                        "deviceId",
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "entries"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "predictive"
+                  },
+                  "horizonS": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "decideEveryS": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "targets": {
+                    "type": "object",
+                    "properties": {
+                      "temperatureC": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "number",
+                            "minimum": -60,
+                            "maximum": 80
+                          },
+                          {
+                            "type": "number",
+                            "minimum": -60,
+                            "maximum": 80
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "relativeHumidityPct": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "pm25MaxUgPerM3": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "co2MaxPpm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "temperatureC",
+                      "relativeHumidityPct",
+                      "pm25MaxUgPerM3",
+                      "co2MaxPpm"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "horizonS",
+                  "decideEveryS",
+                  "targets"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "startS": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "endS": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "opening"
+                    },
+                    "openingId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                    },
+                    "openFraction": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "startS",
+                    "endS",
+                    "kind",
+                    "openingId",
+                    "openFraction"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "startS": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "endS": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "device"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                    },
+                    "level": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "startS",
+                    "endS",
+                    "kind",
+                    "deviceId",
+                    "level"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "startS": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "endS": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "occupancy"
+                    },
+                    "zoneId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                    },
+                    "persons": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "startS",
+                    "endS",
+                    "kind",
+                    "zoneId",
+                    "persons"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "startS": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "endS": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "source"
+                    },
+                    "zoneId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "emission": {
+                      "type": "object",
+                      "properties": {
+                        "pm25UgPerH": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "pm10UgPerH": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "co2GPerH": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "tvocUgPerH": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "moistureKgPerH": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "heatW": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "startS",
+                    "endS",
+                    "kind",
+                    "zoneId",
+                    "label",
+                    "emission"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "controller",
+          "events"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "experimentId",
+    "title",
+    "createdAt",
+    "seed",
+    "building",
+    "initialState",
+    "boundary",
+    "durationS",
+    "solver",
+    "parameters",
+    "occupants",
+    "scenarios"
+  ],
+  "additionalProperties": false,
+  "title": "experiment-config",
+  "description": "Generated from src/core/schema. Cross-field rules (references, overlaps, ordering) are enforced by the TypeScript validators only."
+}
