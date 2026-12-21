@@ -1,0 +1,41 @@
+# SpaceTwin
+
+English: [README.md](README.md)
+
+실내 공간의 온도, 습도, 오염물질 변화를 수학적으로 계산하고 가상실험으로 비교하기 위한 환경 디지털트윈 연구 플랫폼입니다.
+
+> **개발 초기 단계입니다.** 데이터 규격과 설계만 있으며 시뮬레이션 기능은 아직 없습니다. 연구용이며 진단이나 치료 판단에 사용할 수 없습니다.
+
+## 현재 있는 것
+
+- 건물, 실험, 결과, 보정, HumanTwin 교환 데이터의 규격과 검증 (`src/core/schema`)
+- 다른 시스템을 위한 JSON Schema (`schemas/`)
+- 메뉴별 개발 상태를 보여 주는 화면 (한국어, 영어)
+
+## 문서
+
+- [HumanTwin 분석](docs/HUMANTWIN_ANALYSIS.md)
+- [아키텍처](docs/ARCHITECTURE.md): 시스템 구성도, 폴더 구조, 주요 결정
+- [데이터 구조](docs/DATA_MODEL.md)
+- [수학적 모델 설계](docs/MODEL.md)
+- [개발 계획](docs/ROADMAP.md)
+
+## 실행
+
+Node.js 22.18 이상이 필요합니다.
+
+```bash
+npm install
+npm run dev            # 개발 서버
+npm run test:coverage  # 테스트
+npm run lint
+npm run build          # 타입 검사와 빌드
+npm run schemas        # JSON Schema 다시 생성
+```
+
+## 데이터 원칙
+
+- 모든 시계열에 출처(모의, 예측, 합성, 실측)를 표시합니다.
+- API 키, 실측 데이터, 개인정보를 이 저장소에 넣지 않습니다.
+
+관련 프로젝트: [HumanTwin](https://github.com/nxlabai/HumanTwin)

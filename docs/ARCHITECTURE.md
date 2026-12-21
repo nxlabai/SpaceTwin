@@ -1,0 +1,147 @@
+# SpaceTwin 아키텍처
+
+상태: STEP 01 설계. "현재 있음"으로 표시한 부분 외에는 아직 구현하지 않았습니다.
+
+## 1. 플랫폼에서의 위치
+
+```mermaid
+flowchart LR
+  HT["HumanTwin<br/>현재: FLG qPCR 유전자형 시뮬레이터"]
+  ST["SpaceTwin<br/>공간·환경·물리 상태"]
+  AWM["Adaptive World Model<br/>현실–가상 상호보정"]
+  APP["응용 실증<br/>아토피 생활환경 관리, 학교, 의료기관, 공장"]
+  HT -. "제안 규격, 현재 Mock" .-> ST
+  ST -. "환경·노출 데이터" .-> HT
+  ST --> AWM
+  HT -.-> AWM
+  AWM --> APP
+```
+
+점선은 아직 연결되지 않은 부분입니다. 특정 질환이나 기업에 관한 내용은 응용 계층에만 두고 SpaceTwin 핵심에는 넣지 않습니다.
+
+## 2. 시스템 구성도
+
+```mermaid
+flowchart TB
+  subgraph Browser["브라우저 (GitHub Pages 정적 사이트)"]
+    subgraph UI["src/app · 화면"]
+      Pages["메뉴 11개"]
+      View3D["3D·2D 보기 (Three.js)"]
+      Charts["시계열 (ECharts)"]
+    end
+    Client["src/runtime · 실험 실행기"]
+    subgraph Worker["Web Worker"]
+      subgraph Core["src/core · 순수 TypeScript"]
+        Schema["schema: 데이터 규격 (현재 있음)"]
+        Engine["engine: 열·수분·오염물질"]
+        Control["control: 규칙·예측 제어"]
+        Exposure["exposure: 개인별 노출"]
+        Calib["calibration: 보정·MAE·RMSE"]
+      end
+    end
+    Adapters["src/adapters · 데이터 입력"]
+    Store[("IndexedDB<br/>실험 설정·결과")]
+  end
+  Files["JSON·CSV 파일"]
+  Open["Open-Meteo"]
+  subgraph Later["향후 서버 (FastAPI)"]
+    Proxy["키 보관 프록시"]
+    PG[("PostgreSQL")]
+    MQTT["MQTT 브로커"]
+  end
+  Keyed["기상청·에어코리아·V-World"]
+
+  Pages --> Client
+  View3D --> Client
+  Charts --> Client
+  Client <-->|"메시지"| Worker
+  Client <--> Store
+  Client --> Adapters
+  Adapters --> Files
+  Adapters -.-> Open
+  Adapters -.-> Proxy
+  Proxy -.-> Keyed
+  Proxy -.-> PG
+  Proxy -.-> MQTT
+```
+
+의존 방향은 `app → runtime → core` 한 방향입니다. `core`는 DOM, React, 네트워크, 현재 시각을 모릅니다. 별도 tsconfig(DOM 타입 없음)와 ESLint 규칙이 이를 검사합니다.
+
+## 3. 폴더 구조
+
+```
+SpaceTwin/
+├─ .github/workflows/ci.yml   린트, 테스트, 타입 검사, 빌드
+├─ docs/                      설계, 모델, 데이터 규격, 계획
+├─ public/                    정적 파일
+├─ schemas/                   JSON Schema (npm run schemas로 생성)
+├─ src/
+│  ├─ core/                   화면과 무관한 계산
+│  │  ├─ schema/              데이터 규격과 검증      현재 있음
+│  │  ├─ engine/              물질·열·수분 수지       STEP 04
+│  │  ├─ control/             제어 후보와 예측        STEP 07
+│  │  ├─ exposure/            개인별 노출             STEP 08
+│  │  └─ calibration/         보정과 오차             STEP 10
+│  ├─ presets/                아파트 등 기본 건물     STEP 03
+│  ├─ runtime/                워커, 실행기, 저장소    STEP 04, 06
+│  ├─ adapters/               파일, API, MQTT         STEP 09, 10
+│  └─ app/                    화면                    최소 상태 화면만 있음
+├─ tests/                     Vitest
+└─ tools/                     생성 스크립트
+```
+
+아직 없는 폴더는 해당 단계에서 만듭니다.
+
+## 4. 실행 흐름
+
+1. 화면이 `ExperimentConfig`를 만들고 검증합니다.
+2. 실행기가 설정을 정렬된 JSON으로 바꿔 SHA-256을 구하고 워커에 보냅니다.
+3. 워커가 시나리오별로 계산하며 진행 상황과 묶음 결과를 돌려보냅니다.
+4. 끝나면 `RunRecord`(설정 해시, 모델 버전, 수지 오차, 시계열)를 저장합니다.
+
+| 방향 | 메시지 |
+|---|---|
+| 화면 → 워커 | `start`, `pause`, `resume`, `reset`, `setSpeed` |
+| 워커 → 화면 | `progress`, `chunk`, `done`, `error` |
+
+모든 메시지에 `runId`를 넣어 초기화 이전의 늦은 응답을 버립니다. 시간배속은 표시 속도만 바꾸고 계산 간격은 바꾸지 않으므로 결과에 영향을 주지 않습니다.
+
+## 5. 데이터 모드
+
+| 모드 | 입력 | 화면 표기 |
+|---|---|---|
+| Simulation | 엔진 계산값 | 모의 |
+| Experimental Data | 사용자가 불러온 파일 | 출처에 따라 실측 또는 합성 |
+| Live IoT | 연결된 센서 | 연결되고 `origin`이 `measured`일 때만 실측 |
+
+연결이 끊기면 마지막 값을 현재 값처럼 보여 주지 않고 공백(`null`)과 끊긴 시각을 표시합니다. 표기는 화면이 아니라 데이터의 `provenance.origin`에서 정합니다.
+
+## 6. 보안과 개인정보
+
+- 정적 사이트의 코드는 모두 공개됩니다. `VITE_*` 변수도 번들에 들어가므로 API 키를 넣지 않습니다.
+- 키가 필요한 API(기상청, 에어코리아, V-World)는 서버 프록시가 생긴 뒤 연결합니다. 그 전에는 파일 입력을 씁니다.
+- 실측 데이터와 개인 데이터는 저장소에 넣지 않습니다. `data/private/`, `data/measured/`는 `.gitignore`에 있습니다.
+- 불러온 파일은 브라우저 안에서만 처리합니다. 규격에 없는 항목이 있으면 거부합니다. 이 검사는 이름 같은 항목의 유입을 막지만 자유 입력란의 내용까지 막지는 못합니다.
+- 제어 기능은 명령 데이터를 만드는 데까지만 하며 실제 장치로 보내지 않습니다.
+
+## 7. 주요 결정
+
+| 결정 | 이유 | 감수하는 점 |
+|---|---|---|
+| React + TypeScript + Vite | 화면 11개와 3D 상태 관리, 워커와 `/SpaceTwin/` 경로 지원 | HumanTwin과 달리 빌드가 필요 |
+| 해시 라우팅(`#/lab`) | GitHub Pages에서 새로고침해도 404가 나지 않음 | 주소에 `#`이 들어감 |
+| 엔진 직접 구현 | 재사용할 JavaScript 다중 구역 엔진을 간단한 검색에서는 찾지 못함. CONTAM 엔진은 네이티브 코드 | CONTAM과 비교 검증이 필요 |
+| 후진 오일러법 | 유량 수지가 맞으면 시간 간격과 무관하게 농도가 음수가 되지 않음([MODEL.md](MODEL.md)) | 1차 정확도이므로 시간 간격 수렴 시험이 필요 |
+| Zod를 규격의 원본으로 사용 | 타입, 실행 중 검증, JSON Schema를 한 곳에서 만듦 | 교차 검증 규칙은 JSON Schema에 표현되지 않음 |
+| TypeScript 6.0 고정 | `typescript-eslint` 8.77이 6.1 미만만 지원 | 7.x는 지원이 생긴 뒤 올림 |
+| Three.js, ECharts는 쓰는 단계에서 추가 | 사용하지 않는 의존성을 두지 않음 | 없음 |
+
+## 8. 확장 지점
+
+| 확장 | 바꾸는 곳 |
+|---|---|
+| 학교, 의료기관, 공장 | `presets/`에 건물 추가. `buildingType`과 `zoneType`은 열린 문자열 |
+| 압력 기반 공기 유동 | `opening.flow`에 새 `model` 추가 |
+| AI 예측 모델 | `control/`의 예측기 인터페이스 구현 추가. 물리 모델과 같은 조건에서 비교 |
+| Human–Space 융합 모델 비교 | 같은 `ExperimentConfig`에 모델별 `RunRecord`를 남겨 비교 |
+| 서버 | 실행기와 저장소의 구현 교체. `schemas/`를 FastAPI 쪽 규격으로 사용 |
