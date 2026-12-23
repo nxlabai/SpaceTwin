@@ -105,8 +105,8 @@ SpaceTwin/
 │  │  └─ calibration/         보정과 오차             STEP 10
 │  ├─ cad/                    읽기, 펼치기, 정리, 목록 현재 있음
 │  │  ├─ dxf/                 스트림 방식 DXF 읽기    현재 있음
-│  │  ├─ profile/             레이어·블록 분류 규칙   STEP 03-B
-│  │  ├─ recognize/           벽, 개구부, 공간, 설비  STEP 03-B
+│  │  ├─ profile/             레이어·블록 분류 규칙   현재 있음
+│  │  ├─ recognize/           벽, 개구부, 공간, 설비  현재 있음
 │  │  ├─ edits/               수정 기록, 다시 불러오기 STEP 03-C
 │  │  └─ derive/              FloorPlan → Building    STEP 03-G
 │  ├─ scene/                  FloorPlan → SVG, Three.js, GLB   STEP 03-D, 03-E
@@ -116,7 +116,7 @@ SpaceTwin/
 │  └─ app/                    화면                    최소 상태 화면만 있음
 ├─ tests/                     Vitest
 ├─ tools/                     생성 스크립트
-│  └─ cad/                    DWG 변환과 검사(Node)   현재 있음
+│  └─ cad/                    DWG 변환, 검사, 인식(Node) 현재 있음
 ├─ references/                원본 CAD, 디자인 자료   Git 제외, PC에만 있음
 └─ work/                      변환 결과, 분석 결과    Git 제외, PC에만 있음
 ```
@@ -182,7 +182,7 @@ SpaceTwin/
 | 확장 | 바꾸는 곳 |
 |---|---|
 | 학교, 의료기관, 공장 | `presets/`에 건물 추가. `buildingType`과 `zoneType`은 열린 문자열 |
-| 다른 설계사의 도면 | `cad/profile`에 프로필 추가. 코드는 바꾸지 않음 |
+| 다른 설계사의 도면 | 프로필 파일 추가([CAD_PIPELINE.md](CAD_PIPELINE.md) 5.1절). 코드는 바꾸지 않음 |
 | 실외 배치와 입면 | `Site → Building → Level` 상위 구조 추가. `FloorPlan.level`로 연결 |
 | IFC 등 다른 형식 | `cad`에 읽기 기능을 추가하고 같은 `FloorPlan`을 출력 |
 | 압력 기반 공기 유동 | `opening.flow`에 새 `model` 추가 |

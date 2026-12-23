@@ -10,6 +10,7 @@ A research platform for environmental digital twins. It is being built to comput
 
 - Schemas and validation for floor plans, buildings, experiments, results, calibration and HumanTwin exchange (`src/core/schema`)
 - A DXF reader with layer and block lists (`src/cad`) and a DWG conversion command (`tools/cad`, needs a separate LibreDWG download)
+- Recognition of walls, rooms, areas, doors, windows, furniture and machines in a DXF plan (`src/cad/recognize`). Tested on synthetic plans only
 - JSON Schema files for other systems (`schemas/`)
 - A status page that lists the planned modules (Korean and English)
 
@@ -36,7 +37,7 @@ npm run build          # type check and build
 npm run schemas        # regenerate the JSON Schema files
 ```
 
-Section 3 of the [indoor CAD pipeline](docs/CAD_PIPELINE.md) explains how to set up and use the CAD commands.
+Sections 3 and 5.4 of the [indoor CAD pipeline](docs/CAD_PIPELINE.md) explain how to set up and use the CAD commands.
 
 ## Data policy
 
