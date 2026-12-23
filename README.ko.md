@@ -12,7 +12,7 @@ English: [README.md](README.md)
 - DXF 도면 읽기와 레이어·블록 목록 (`src/cad`), DWG 변환 명령 (`tools/cad`, LibreDWG 별도 설치)
 - DXF 평면도의 벽, 공간과 면적, 문, 창, 가구, 설비 인식 (`src/cad/recognize`). 합성 평면과 실제 도면 1개로 시험함
 - 다른 시스템을 위한 JSON Schema (`schemas/`)
-- 메뉴별 개발 상태를 보여 주는 화면 (한국어, 영어)
+- 메뉴 11개의 화면 틀과 대시보드 (한국어, 영어). 가상의 공장 평면에서 공간별 면적과 천장고를 볼 수 있음
 
 ## 문서
 
@@ -35,6 +35,7 @@ npm run test:coverage  # 테스트
 npm run lint
 npm run build          # 타입 검사와 빌드
 npm run schemas        # JSON Schema 다시 생성
+npm run example        # 화면의 예시 평면 다시 생성
 ```
 
 CAD 명령의 설치와 사용 방법은 [실내 CAD 처리 설계](docs/CAD_PIPELINE.md) 3절과 5.4절에 있습니다.

@@ -1,6 +1,6 @@
 # SpaceTwin 아키텍처
 
-상태: STEP 01과 01-B 설계, STEP 03-A 구현. "현재 있음"으로 표시한 부분 외에는 아직 구현하지 않았습니다.
+상태: STEP 01과 01-B 설계, STEP 02, 03-A, 03-B 구현. "현재 있음"으로 표시한 부분 외에는 아직 구현하지 않았습니다.
 
 01-B에서 CAD 기반 실내 공간 생성을 핵심 기능으로 추가했습니다. 기존 연구 기능(환경 물리, 가상실험, 예측 제어, 노출, HumanTwin 연계, 상호보정)은 그대로 유지합니다. CAD 처리는 [CAD_PIPELINE.md](CAD_PIPELINE.md), 화면 기준은 [DESIGN_GUIDELINES.md](DESIGN_GUIDELINES.md)에 있습니다.
 
@@ -80,7 +80,7 @@ flowchart TB
 
 ```
 app → runtime → cad   → core/schema
-app → scene           → core/schema
+app → scene, presets  → core/schema
       runtime → core/engine, control, exposure, calibration → core/schema
 ```
 
@@ -109,11 +109,11 @@ SpaceTwin/
 │  │  ├─ recognize/           벽, 개구부, 공간, 설비  현재 있음
 │  │  ├─ edits/               수정 기록, 다시 불러오기 STEP 03-C
 │  │  └─ derive/              FloorPlan → Building    STEP 03-G
-│  ├─ scene/                  FloorPlan → SVG, Three.js, GLB   STEP 03-D, 03-E
-│  ├─ presets/                아파트 등 기본 건물     STEP 03-F
+│  ├─ scene/                  FloorPlan → SVG 도형     현재 있음 (재질, 3D는 STEP 03-D, 03-E)
+│  ├─ presets/                예시 평면               현재 있음 (아파트 등은 STEP 03-F)
 │  ├─ runtime/                워커, 실행기, 저장소    STEP 04, 06
 │  ├─ adapters/               파일, API, MQTT         STEP 09, 10
-│  └─ app/                    화면                    최소 상태 화면만 있음
+│  └─ app/                    메뉴 11개, 화면 틀      현재 있음
 ├─ tests/                     Vitest
 ├─ tools/                     생성 스크립트
 │  └─ cad/                    DWG 변환, 검사, 인식(Node) 현재 있음
@@ -166,6 +166,8 @@ SpaceTwin/
 |---|---|---|
 | React + TypeScript + Vite | 화면 11개와 3D 상태 관리, 워커와 `/SpaceTwin/` 경로 지원 | HumanTwin과 달리 빌드가 필요 |
 | 해시 라우팅(`#/lab`) | GitHub Pages에서 새로고침해도 404가 나지 않음 | 주소에 `#`이 들어감 |
+| 메뉴의 이름, 상태, 예정 기능을 `src/app/modules.ts` 한 곳에 둠 | 메뉴, 대시보드, 각 화면의 표시가 서로 어긋나지 않음 | 단계를 마칠 때마다 이 파일을 갱신해야 함 |
+| 화면에서는 규격(`core/schema`)의 타입만 사용 | Zod를 첫 화면에서 받지 않음 | 파일을 불러올 때는 검증 코드를 따로 받아야 함 |
 | 엔진 직접 구현 | 재사용할 JavaScript 다중 구역 엔진을 간단한 검색에서는 찾지 못함. CONTAM 엔진은 네이티브 코드 | CONTAM과 비교 검증이 필요 |
 | 후진 오일러법 | 유량 수지가 맞으면 시간 간격과 무관하게 농도가 음수가 되지 않음([MODEL.md](MODEL.md)) | 1차 정확도이므로 시간 간격 수렴 시험이 필요 |
 | Zod를 규격의 원본으로 사용 | 타입, 실행 중 검증, JSON Schema를 한 곳에서 만듦 | 교차 검증 규칙은 JSON Schema에 표현되지 않음 |

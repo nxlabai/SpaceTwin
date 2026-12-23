@@ -1,39 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Frame } from './Frame.tsx';
+import { storeLang, storedLang } from './lang.ts';
 import { MODULES } from './modules.ts';
-import { TEXT, type Lang } from './text.ts';
+import { usePage } from './router.ts';
+import { TEXT } from './text.ts';
 
 export function App() {
-  const [lang, setLang] = useState<Lang>('ko');
-  const t = TEXT[lang];
+  const page = usePage();
+  const [lang, setLang] = useState(storedLang);
+  const name = MODULES.find((m) => m.id === page)?.name[lang] ?? TEXT[lang].missingTitle;
 
   useEffect(() => {
     document.documentElement.lang = lang;
-  }, [lang]);
+    document.title = `${name} – SpaceTwin`;
+  }, [lang, name]);
 
-  return (
-    <main>
-      <header>
-        <button type="button" onClick={() => setLang(lang === 'ko' ? 'en' : 'ko')}>{t.switchTo}</button>
-        <h1>SpaceTwin</h1>
-        <p>{t.tagline}</p>
-        <p className="notice" role="note">{t.notice}</p>
-      </header>
-      <section aria-labelledby="modules">
-        <h2 id="modules">{t.modules}</h2>
-        <ol>
-          {MODULES.map((m) => (
-            <li key={m.id}>
-              <span className="name">{m.name[lang]}</span>
-              <span className="step">{t.step} {m.step}</span>
-              <span className="status">{t.status[m.status]}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <footer>
-        <a href="https://nxlabai.github.io/HumanTwin/">{t.humanTwin}</a>
-        <a href="https://github.com/nxlabai/SpaceTwin">{t.source}</a>
-      </footer>
-    </main>
-  );
+  // A new page starts at its top, and a screen reader reads its title.
+  const shown = useRef(page);
+  useEffect(() => {
+    if (shown.current === page) return;
+    shown.current = page;
+    window.scrollTo(0, 0);
+    document.querySelector('h1')?.focus({ preventScroll: true });
+  }, [page]);
+
+  return <Frame page={page} lang={lang} onLang={(next) => { storeLang(next); setLang(next); }} />;
 }

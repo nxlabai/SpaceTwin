@@ -1,3 +1,5 @@
+import { KR_GENERIC } from '../../src/cad/profile/kr-generic.ts';
+import type { Profile } from '../../src/cad/profile/profile.ts';
 import type { Point } from '../../src/core/geometry.ts';
 import { EOF, block, section } from './helpers.ts';
 
@@ -260,6 +262,17 @@ export const STYLE_B: Style = {
   layers: { wall: 'P-01 PARTN', door: 'P-02', window: 'P-03 GLZ', column: 'P-05 PIL', tag: 'T-NAME', furniture: 'F-01', equipment: 'F-09 MC', boundary: 'T-ZONE' },
   insunits: 1, metresPerUnit: 0.0254, rotationDeg: 0, originM: [0, 0], doorBlocks: true, boardM: 0.0125,
   tag: (r) => [r.name, ...(r.ceilingM === undefined ? [] : [`H=${String(r.ceilingM)}`])], leaders: false,
+};
+
+/** What a user would write for the drawings of `STYLE_B`. */
+export const PROFILE_B: Profile = {
+  ...KR_GENERIC,
+  id: 'office-b',
+  layers: [
+    { match: '^P-01', category: 'wall' }, { match: '^P-02', category: 'door' }, { match: '^P-03', category: 'window' }, { match: '^P-04', category: 'shutter' },
+    { match: '^P-05', category: 'column' }, { match: '^T-NAME', category: 'room-tag' }, { match: '^F-09', category: 'equipment' }, { match: '^F-', category: 'furniture' },
+  ],
+  labels: { ...KR_GENERIC.labels, ceiling: '^H\\s*=\\s*([\\d.,]+)$' },
 };
 
 /** Net floor areas of `factory` by room name. Rooms that only an open passage divides may differ by half the wall between them. */

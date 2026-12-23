@@ -20,5 +20,10 @@ export default tseslint.config(
       'no-restricted-imports': ['error', { patterns: ['react', 'react-dom', 'react/*', 'three', 'node:*', '**/app/**', '**/core/engine/**'] }],
     },
   },
+  {
+    // Turns plans into pictures for the page and for commands, so it may know neither.
+    files: ['src/scene/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: ['react', 'react-dom', 'react/*', 'node:*', '**/app/**', '**/cad/**', '**/core/engine/**'] }] },
+  },
   { files: ['tests/**'], rules: { '@typescript-eslint/no-non-null-assertion': 'off' } },
 );

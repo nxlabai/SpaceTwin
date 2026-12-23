@@ -2,6 +2,7 @@ import type { Point } from '../../src/core/geometry.ts';
 import { spaceAreaM2 } from '../../src/core/schema/index.ts';
 import type { FloorPlan } from '../../src/core/schema/index.ts';
 import type { ReviewItem } from '../../src/cad/recognize/recognize.ts';
+import { labelSpot } from '../../src/scene/plan-paths.ts';
 
 const escape = (text: string): string => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 const FILLS = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#ede9fe', '#cffafe', '#ffedd5', '#e2e8f0'];
@@ -38,7 +39,7 @@ export const previewSvg = (plan: FloorPlan, review: readonly ReviewItem[]): stri
   for (const s of plan.spaces) {
     const area = spaceAreaM2(s);
     const size = Math.min(0.9, Math.max(0.18, Math.sqrt(area) / 12));
-    const [cx, cy] = labelPoint([s.outlineM, ...s.holesM ?? []]);
+    const [cx, cy] = labelSpot([s.outlineM, ...s.holesM ?? []]).at;
     out.push(text([cx, cy], size, s.name.ko, 'fill="#0f172a"'), text([cx, cy - size * 1.2], size * 0.75, `${s.number ?? ''} ${area.toFixed(1)} m²`.trim(), 'fill="#475569"'));
   }
   review.forEach((r, i) => {
@@ -47,20 +48,4 @@ export const previewSvg = (plan: FloorPlan, review: readonly ReviewItem[]): stri
   });
   out.push('</svg>');
   return `${out.join('\n')}\n`;
-};
-
-/** Middle of the longest free stretch halfway up, so that the label of an L-shaped room lies inside it. */
-const labelPoint = (rings: readonly (readonly Point[])[]): Point => {
-  const ys = (rings[0] ?? []).map((p) => p[1]);
-  const y = (Math.min(...ys) + Math.max(...ys)) / 2 + 1e-4;
-  const xs = rings.flatMap((ring) => ring.flatMap(([ax, ay], i): number[] => {
-    const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
-    return (ay <= y) === (by <= y) ? [] : [ax + ((bx - ax) * (y - ay)) / (by - ay)];
-  })).sort((a, b) => a - b);
-  let best: readonly [number, number] = [xs[0] ?? 0, xs[1] ?? 0];
-  for (let i = 0; i + 1 < xs.length; i += 2) {
-    const [a, b] = [xs[i] ?? 0, xs[i + 1] ?? 0];
-    if (b - a > best[1] - best[0]) best = [a, b];
-  }
-  return [(best[0] + best[1]) / 2, y];
 };

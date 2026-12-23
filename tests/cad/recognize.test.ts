@@ -12,19 +12,10 @@ import { spaceAreaM2 } from '../../src/core/schema/index.ts';
 import type { Space } from '../../src/core/schema/index.ts';
 import { BoxIndex, SegmentIndex, segment } from '../../src/cad/recognize/segments.ts';
 import { EOF, HEADER, block, insert, line, read, section } from './helpers.ts';
-import { FACTORY_AREAS, OFFICE_AREAS, PlanBuilder, STYLE_A, STYLE_B, factory, office } from './plan-builder.ts';
+import { FACTORY_AREAS, OFFICE_AREAS, PROFILE_B, PlanBuilder, STYLE_A, STYLE_B, factory, office } from './plan-builder.ts';
 import type { Style } from './plan-builder.ts';
 
 const PROFILE_A: Profile = { ...KR_GENERIC, labels: { ...KR_GENERIC.labels, number: '^[A-Z]\\d{1,3}$' } };
-const PROFILE_B: Profile = {
-  ...KR_GENERIC,
-  id: 'office-b',
-  layers: [
-    { match: '^P-01', category: 'wall' }, { match: '^P-02', category: 'door' }, { match: '^P-03', category: 'window' }, { match: '^P-04', category: 'shutter' },
-    { match: '^P-05', category: 'column' }, { match: '^T-NAME', category: 'room-tag' }, { match: '^F-09', category: 'equipment' }, { match: '^F-', category: 'furniture' },
-  ],
-  labels: { ...KR_GENERIC.labels, ceiling: '^H\\s*=\\s*([\\d.,]+)$' },
-};
 const run = async (plan: PlanBuilder, profile: Profile, build: Parameters<PlanBuilder['build']>[0] = {}): Promise<Recognition> =>
   recognize(await read(plan.build(build)), { profile, source: { format: 'dxf', version: 'AC1027', sha256: '0'.repeat(64), profileId: profile.id } });
 const joins = (r: Recognition, kind?: string) => r.plan.openings.filter((o) => kind === undefined || o.kind === kind).map((o) => o.joins.map((id) => r.plan.spaces.find((s) => s.id === id)?.name.ko ?? id).sort().join(' | ')).sort();

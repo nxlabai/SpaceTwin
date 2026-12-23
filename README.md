@@ -12,7 +12,7 @@ A research platform for environmental digital twins. It is being built to comput
 - A DXF reader with layer and block lists (`src/cad`) and a DWG conversion command (`tools/cad`, needs a separate LibreDWG download)
 - Recognition of walls, rooms, areas, doors, windows, furniture and machines in a DXF plan (`src/cad/recognize`). Tested on synthetic plans and one real drawing
 - JSON Schema files for other systems (`schemas/`)
-- A status page that lists the planned modules (Korean and English)
+- The page frame with all 11 menus and a dashboard (Korean and English). It shows the area and ceiling height of each space in an invented factory
 
 ## Documents (in Korean)
 
@@ -35,6 +35,7 @@ npm run test:coverage  # tests
 npm run lint
 npm run build          # type check and build
 npm run schemas        # regenerate the JSON Schema files
+npm run example        # regenerate the example plan of the page
 ```
 
 Sections 3 and 5.4 of the [indoor CAD pipeline](docs/CAD_PIPELINE.md) explain how to set up and use the CAD commands.

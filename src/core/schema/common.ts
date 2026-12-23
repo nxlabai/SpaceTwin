@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { perimeterM, polygonAreaM2, sharedAreaM2 } from '../geometry.ts';
 import type { Point } from '../geometry.ts';
 
+export { QUANTITY_UNITS } from '../quantities.ts';
+
 /** Reserved space id for ambient air: a boundary condition, never a computed zone. */
 export const OUTDOOR = 'outdoor';
 
@@ -40,16 +42,6 @@ export const nonNegative = z.number().nonnegative();
 export const fraction = z.number().min(0).max(1);
 export const percent = z.number().min(0).max(100);
 
-/** Canonical quantities and the only unit each may be stored in. */
-export const QUANTITY_UNITS = {
-  temperature: '°C',
-  relativeHumidity: '%',
-  humidityRatio: 'kg/kg',
-  pm25: 'µg/m³',
-  pm10: 'µg/m³',
-  co2: 'ppm',
-  tvoc: 'µg/m³',
-} as const;
 export const quantitySchema = z.enum(
   ['temperature', 'relativeHumidity', 'humidityRatio', 'pm25', 'pm10', 'co2', 'tvoc'],
 );
