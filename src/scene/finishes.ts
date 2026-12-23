@@ -3,15 +3,26 @@ import type { FloorPlan, Space } from '../core/schema/index.ts';
 /** Uses the review page offers. `shaft` and `none` are only ever derived here. */
 export type Use =
   | 'office' | 'meeting' | 'lobby' | 'corridor' | 'production' | 'cleanroom' | 'storage' | 'mechanical' | 'restroom' | 'stairs' | 'elevator' | 'rest' | 'exhibition'
+  | 'living' | 'bedroom' | 'kitchen' | 'bathroom' | 'entrance' | 'balcony'
   | 'plain' | 'unused';
 
 export const FINISHES = ['tile', 'planks', 'wide-planks', 'terrazzo', 'carpet', 'epoxy', 'seamless', 'concrete', 'dark-epoxy', 'small-tile', 'vinyl', 'highlight', 'bare'] as const;
 export type Finish = (typeof FINISHES)[number];
 
+/** What walls can be covered with. Glass is a wall of its own kind, but the user chooses it in the same place. */
+export const WALL_FINISHES = ['paint', 'panel', 'concrete', 'wood', 'tile', 'glass'] as const;
+export type WallFinish = (typeof WALL_FINISHES)[number];
+/** Drawings hardly ever name it. Without a choice of the user walls are painted white, as in the reference picture. */
+/** What covers the walls of a room, as seen from inside. Null: each wall shows its own surface. Glass is a wall, not a cover. */
+export const roomFinish = ({ wallFinish: chosen }: Pick<FloorPlan['spaces'][number], 'wallFinish'>): Exclude<WallFinish, 'glass'> | null =>
+  WALL_FINISHES.find((f): f is Exclude<WallFinish, 'glass'> => f !== 'glass' && f === chosen?.value) ?? null;
+export const wallFinish = ({ finish }: Pick<FloorPlan['walls'][number], 'finish'>): WallFinish => WALL_FINISHES.find((f) => f === finish.value) ?? 'paint';
+
 /** Material that stands for a use where the drawing names none. */
 const FINISH_OF: Readonly<Record<Use, Finish>> = {
   lobby: 'tile', rest: 'planks', exhibition: 'wide-planks', corridor: 'terrazzo', office: 'carpet', meeting: 'carpet', production: 'epoxy', cleanroom: 'seamless',
-  storage: 'concrete', mechanical: 'dark-epoxy', restroom: 'small-tile', stairs: 'highlight', elevator: 'highlight', plain: 'vinyl', unused: 'bare',
+  storage: 'concrete', mechanical: 'dark-epoxy', restroom: 'small-tile', stairs: 'highlight', elevator: 'highlight',
+  living: 'wide-planks', bedroom: 'planks', kitchen: 'planks', bathroom: 'small-tile', entrance: 'tile', balcony: 'small-tile', plain: 'vinyl', unused: 'bare',
 };
 
 /**
@@ -23,6 +34,10 @@ const USE_OF_NAME: readonly (readonly [Use, RegExp])[] = [
   ['stairs', /계단|stair/iu],
   ['elevator', /승강기|엘리베이터|리프트|ELEV|E\/V|LIFT/iu],
   ['restroom', /화장실|탈의|샤워|세면|파우더룸|락커|라커|청소도구|toilet|restroom|washroom|changing|shower|locker/iu],
+  ['bathroom', /욕실|bathroom/iu],
+  ['bedroom', /침실|안방|드레스룸|bedroom|dressing/iu],
+  ['living', /거실|living/iu],
+  ['balcony', /발코니|베란다|balcony/iu],
   ['cleanroom', /클린룸|크린룸|무진실|cleanroom/iu],
   ['exhibition', /전시|쇼룸|홍보관|갤러리|showroom|exhibition|gallery/iu],
   ['storage', /창고|보관|하역|적재|저장|store(?!y)|storage|warehouse|loading/iu],

@@ -1,6 +1,7 @@
 import type { FloorPlan } from '../core/schema/index.ts';
 import type { QUANTITY_UNITS } from '../core/quantities.ts';
-import type { Finish } from '../scene/finishes.ts';
+import type { Preset } from '../presets/index.ts';
+import type { Finish, WallFinish } from '../scene/finishes.ts';
 import type { Lang } from './lang.ts';
 import type { ModuleStatus } from './modules.ts';
 
@@ -28,8 +29,8 @@ interface Text {
   readonly missingTitle: string;
   readonly missing: string;
   readonly toOverview: string;
-  readonly planCaption: string;
-  readonly planLabel: string;
+  readonly planCaption: Readonly<Record<Preset, string>>;
+  readonly planLabel: Readonly<Record<Preset, string>>;
   readonly pickSpace: string;
   readonly area: string;
   readonly ceiling: string;
@@ -44,7 +45,7 @@ interface Text {
   readonly noValueYet: string;
   readonly quantity: Readonly<Record<(typeof SHOWN_QUANTITIES)[number], string>>;
   readonly layers: string;
-  readonly layer: Readonly<Record<'openings' | 'items' | 'names', string>>;
+  readonly layer: Readonly<Record<'openings' | 'items' | 'lamps' | 'names', string>>;
   readonly legend: Readonly<Record<'door' | 'window' | 'shutter' | 'boundary', string>>;
   readonly zoom: string;
   readonly name: string;
@@ -73,7 +74,11 @@ interface Text {
   };
   readonly floor: string;
   readonly finish: Readonly<Record<Finish, string>>;
+  readonly wallFinish: Readonly<Record<WallFinish, string>>;
+  readonly walls: string;
   readonly finishNote: string;
+  /** For plans without a drawing. */
+  readonly finishNoteOwn: string;
 }
 
 export const TEXT: Readonly<Record<Lang, Text>> = {
@@ -96,8 +101,8 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     missingTitle: '없는 주소입니다',
     missing: '주소가 바뀌었거나 잘못 입력되었습니다. 메뉴에서 다시 골라 주세요.',
     toOverview: '통합 대시보드로 이동',
-    planCaption: '프로그램 시험용으로 만든 가상의 공장입니다. 실제 시설이 아닙니다.',
-    planLabel: '예시 공장 1층 평면도',
+    planCaption: { factory: '프로그램 시험용으로 만든 가상의 공장입니다. 실제 시설이 아닙니다.', apartment: '도면 없이 그린 가상의 아파트입니다. 실제 세대가 아니며, 크기와 높이는 모두 지어낸 값입니다.', blank: '' },
+    planLabel: { factory: '예시 공장 1층 평면도', apartment: '예시 아파트 평면도', blank: '새 평면' },
     pickSpace: '공간 선택',
     area: '바닥 면적',
     ceiling: '천장고',
@@ -112,7 +117,7 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     noValueYet: '계산 엔진을 만드는 STEP 04부터 선택한 공간의 값이 표시됩니다.',
     quantity: { temperature: '온도', relativeHumidity: '상대습도', pm25: 'PM2.5', pm10: 'PM10', co2: 'CO₂', tvoc: 'TVOC' },
     layers: '표시할 항목',
-    layer: { openings: '문과 창', items: '가구와 설비', names: '공간 이름' },
+    layer: { openings: '문과 창', items: '가구와 설비', lamps: '조명', names: '이름' },
     legend: { door: '문', window: '창', shutter: '셔터', boundary: '벽 없이 나눈 경계' },
     zoom: '확대',
     name: '이름',
@@ -124,7 +129,7 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     aside: {
       label: (name) => `${name}, 3D`,
       making: '3D 공간을 만드는 중입니다.',
-      keys: '끌면 돌아가고, Shift를 누르고 끌면 움직이고, Ctrl을 누르고 휠을 돌리면 확대합니다. 공간 이름이나 물건을 누르면 선택됩니다. 터치: 한 손가락으로 돌리고 두 손가락으로 움직이거나 확대합니다. 키보드: 방향키로 돌리기, Shift와 방향키로 이동, + −로 확대, Esc로 선택 취소.',
+      keys: '끌면 돌아가고, Shift를 누르고 끌면 움직이고, Ctrl을 누르고 휠을 돌리면 확대합니다. 공간 이름이나 물건을 누르면 선택됩니다. 터치: 한 손가락으로 돌리고 두 손가락으로 움직이거나 확대합니다. 키보드: 방향키로 돌리기, Shift와 방향키로 이동, + −로 확대, Esc로 선택 취소. 고른 물품은 R로 돌리고 Delete로 삭제합니다.',
       stand: '시점', isometric: 'Isometric', perspective: '원근', left: '왼쪽으로 45°', right: '오른쪽으로 45°', whole: '전체 보기', spin: '한 바퀴 돌려 보기', stop: '멈추기',
       pace: (fps, width, height) => `한 바퀴 도는 동안 1초에 평균 ${fps}장을 그렸습니다(${String(width)}×${String(height)} 픽셀).`,
       tilt: '내려다보는 각도', cut: '벽을 자르는 높이', uncut: '2.7 m (최대)',
@@ -134,7 +139,10 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
       tile: '타일', planks: '원목 마루', 'wide-planks': '넓은 원목 마루', terrazzo: '테라조', carpet: '카펫 타일', epoxy: '에폭시', seamless: '무이음 도장', concrete: '콘크리트',
       'dark-epoxy': '짙은 에폭시', 'small-tile': '소형 타일', vinyl: '비닐 바닥재', highlight: '계단과 승강기 표시색', bare: '용도 모름',
     },
-    finishNote: '도면에 재질이 없어 공간 이름과 용도로 추정했습니다. 가구와 설비의 윤곽은 도면에서 읽었고 높이는 추정입니다.',
+    wallFinish: { paint: '도장(흰색)', panel: '금속 패널', concrete: '노출 콘크리트', wood: '목재', tile: '타일', glass: '유리벽' },
+    walls: '벽',
+    finishNoteOwn: '직접 고르지 않은 재질은 공간의 용도로 추정했습니다. 물품의 크기와 높이도 직접 입력하지 않았으면 추정입니다.',
+    finishNote: '직접 고르지 않은 재질은 공간 이름과 용도로 추정했습니다. 도면에 있던 가구와 설비의 윤곽은 도면에서 읽었고, 높이는 직접 입력하지 않았으면 추정입니다.',
   },
   en: {
     tagline: 'A research platform for environmental digital twins: heat, moisture and pollutants in indoor spaces',
@@ -155,8 +163,8 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     missingTitle: 'There is no page at this address',
     missing: 'The address has changed or was mistyped. Please choose a page from the menu.',
     toOverview: 'Go to the overview',
-    planCaption: 'An invented factory, made to test the program. It is not a real facility.',
-    planLabel: 'Plan of the example factory, level 1',
+    planCaption: { factory: 'An invented factory, made to test the program. It is not a real facility.', apartment: 'An invented apartment, drawn without a drawing. It is no real home, and all sizes and heights are made up.', blank: '' },
+    planLabel: { factory: 'Plan of the example factory, level 1', apartment: 'Plan of the example apartment', blank: 'New plan' },
     pickSpace: 'Space',
     area: 'Floor area',
     ceiling: 'Ceiling height',
@@ -171,7 +179,7 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     noValueYet: 'Values for the selected space will appear from STEP 04, which adds the calculation engine.',
     quantity: { temperature: 'Temperature', relativeHumidity: 'Relative humidity', pm25: 'PM2.5', pm10: 'PM10', co2: 'CO₂', tvoc: 'TVOC' },
     layers: 'Show',
-    layer: { openings: 'Doors and windows', items: 'Furniture and equipment', names: 'Space names' },
+    layer: { openings: 'Doors and windows', items: 'Furniture and equipment', lamps: 'Lamps', names: 'Names' },
     legend: { door: 'Door', window: 'Window', shutter: 'Shutter', boundary: 'Boundary without a wall' },
     zoom: 'Zoom',
     name: 'Name',
@@ -183,7 +191,7 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     aside: {
       label: (name) => `${name}, 3D`,
       making: 'Making the 3D space.',
-      keys: 'Drag to turn, hold Shift and drag to move, hold Ctrl and turn the wheel to zoom. Click the name of a space or a thing to select it. Touch: turn with one finger, move or zoom with two. Keyboard: arrows turn, Shift with arrows moves, + − zoom, Esc clears the selection.',
+      keys: 'Drag to turn, hold Shift and drag to move, hold Ctrl and turn the wheel to zoom. Click the name of a space or a thing to select it. Touch: turn with one finger, move or zoom with two. Keyboard: arrows turn, Shift with arrows moves, + − zoom, Esc clears the selection. R turns what is picked by 90°, Delete removes it.',
       stand: 'Viewpoint', isometric: 'Isometric', perspective: 'Perspective', left: '45° left', right: '45° right', whole: 'Show all', spin: 'Turn once around', stop: 'Stop',
       pace: (fps, width, height) => `Drew ${fps} pictures per second on average while turning (${String(width)}×${String(height)} pixels).`,
       tilt: 'Angle from above', cut: 'Walls cut at', uncut: '2.7 m (highest)',
@@ -193,6 +201,9 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
       tile: 'Tiles', planks: 'Wooden floor', 'wide-planks': 'Wide wooden boards', terrazzo: 'Terrazzo', carpet: 'Carpet tiles', epoxy: 'Epoxy', seamless: 'Seamless coating', concrete: 'Concrete',
       'dark-epoxy': 'Dark epoxy', 'small-tile': 'Small tiles', vinyl: 'Vinyl', highlight: 'Colour for stairs and lifts', bare: 'Use unknown',
     },
-    finishNote: 'The drawing names no materials. They are estimated from the name and use of each space. Outlines of furniture and equipment come from the drawing; their heights are estimates.',
+    wallFinish: { paint: 'White paint', panel: 'Metal panels', concrete: 'Bare concrete', wood: 'Wood', tile: 'Tiles', glass: 'Glass wall' },
+    walls: 'Walls',
+    finishNoteOwn: 'Surfaces you did not choose are estimated from the use of each space. Sizes and heights of things are estimates as well unless you entered them.',
+    finishNote: 'Surfaces you did not choose are estimated from the name and use of each space. Outlines of furniture and equipment in the drawing come from there; their heights are estimates unless you entered them.',
   },
 };

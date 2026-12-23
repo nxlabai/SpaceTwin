@@ -27,6 +27,7 @@ export interface PlanPaths {
   readonly walls: string;
   readonly columns: string;
   readonly items: string;
+  readonly lamps: string;
   /** Gaps in the walls, then a line for what stands in each. */
   readonly gaps: string;
   readonly openings: Readonly<Record<FloorPlan['openings'][number]['kind'], string>>;
@@ -58,7 +59,8 @@ export const planPaths = (plan: FloorPlan): PlanPaths => {
     }),
     walls: walls.map((w) => bandPath(w.axisM, w.thicknessM.value)).join(''),
     columns: columns.map((c) => ringPath([c.outlineM])).join(''),
-    items: ringPath(shown(plan.items).map(itemRing)),
+    items: ringPath(shown(plan.items).filter((i) => i.category !== 'lighting').map(itemRing)),
+    lamps: ringPath(shown(plan.items).filter((i) => i.category === 'lighting').map(itemRing)),
     gaps: openings.map((o) => bandPath(o.spanM, (thickness.get(o.wallId) ?? 0.1) + 0.01)).join(''),
     openings: { door: of('door'), window: of('window'), shutter: of('shutter'), open: of('open') },
     boundaries: shown(plan.virtualBoundaries).map((v) => linePath(v.lineM)).join(''),

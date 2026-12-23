@@ -18,7 +18,7 @@ export function SpacePanel({ plan, lang, selected, onSelect }: Props) {
   const space = plan.spaces.find((s) => s.id === selected);
   if (!space) return null;
   const floor = floorLook(space);
-  const items = plan.items.filter((i) => i.spaceId === space.id && i.status !== 'rejected').length;
+  const items = plan.items.filter((i) => i.spaceId === space.id && i.status !== 'rejected' && i.category !== 'lighting').length;
   return (
     <section className="panel">
       <div className="field">

@@ -9,7 +9,8 @@ import type { ProfileFile } from '../cad/profile/edit.ts';
 import type { Category } from '../cad/profile/profile.ts';
 import type { LayerInfo, Underlay } from '../cad/underlay.ts';
 import type { Edit, EditCommand, FloorPlan } from '../core/schema/index.ts';
-import { EXAMPLE } from '../presets/index.ts';
+import { EXAMPLE, presetFindings } from '../presets/index.ts';
+import type { Preset } from '../presets/index.ts';
 import { DrawingError, startReading } from '../runtime/drawing.ts';
 import type { Reading } from '../runtime/drawing.ts';
 import { NEW_PROFILE, OpenError, download, openFiles, projectText } from '../runtime/files.ts';
@@ -26,8 +27,10 @@ export interface Problem {
 interface Project {
   /** Counts the files that were opened. A revision counts as the same. */
   readonly opened: number;
-  /** File it came from, without its extension. Null for the example. */
+  /** File it came from, without its extension. */
   readonly name: string | null;
+  /** What it was started from, when it came from no file. */
+  readonly preset: Preset | null;
   readonly session: Session;
   /** Plan as it is in the file. */
   readonly saved: FloorPlan | null;
@@ -40,11 +43,13 @@ interface Project {
   readonly revision: { readonly changed: readonly Edit[]; readonly changes: readonly SpaceChange[] } | null;
 }
 
-const fresh = (name: string | null, session: Session): Project => {
+const fresh = (from: { readonly name: string } | { readonly preset: Preset }, session: Session): Project => {
   const profile = session.findings.profile as ProfileFile | undefined;
-  return { opened: 0, name, session, saved: currentPlan(session), profile: profile ?? NEW_PROFILE, rulesChanged: false, drawing: null, underlay: null, revision: null };
+  return { opened: 0, name: 'name' in from ? from.name : null, preset: 'preset' in from ? from.preset : null, session, saved: currentPlan(session), profile: profile ?? NEW_PROFILE, rulesChanged: false, drawing: null, underlay: null, revision: null };
 };
-const START = fresh(null, openSession(EXAMPLE));
+const START = fresh({ preset: 'factory' }, openSession(EXAMPLE));
+/** Name of the file when the user saves a plan that came from none. */
+const FILE_OF: Readonly<Record<Preset, string>> = { factory: 'example-factory', apartment: 'example-apartment', blank: 'my-plan' };
 
 /** Everything the review page works on. Lives above the pages, so that changing the page keeps it. */
 export const useProject = () => {
@@ -52,10 +57,12 @@ export const useProject = () => {
   const [reading, setReading] = useState<{ readonly name: string; readonly progress: Progress } | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   /** Chosen file that waits for a decision, because opening it could lose changes. */
-  const [waiting, setWaiting] = useState<{ readonly opened: Opened; readonly name: string } | null>(null);
+  const [waiting, setWaiting] = useState<{ readonly opened: Opened; readonly name: string } | { readonly preset: Preset } | null>(null);
   const current = useRef<Reading | null>(null);
   const plan = currentPlan(project.session);
   const dirty = project.saved !== plan || project.rulesChanged;
+  /** Changes can go on with a revised drawing only when there was a drawing. */
+  const revisable = project.preset === null && plan.source !== undefined;
 
   useEffect(() => {
     if (!dirty) return undefined;
@@ -81,7 +88,7 @@ export const useProject = () => {
       const { findings, underlay } = await own.result;
       const { session, ...revision } = carryOver ? revise(latest.current.session, findings) : { session: openSession(findings), changed: [], changes: [] };
       setProject((now) => ({
-        opened: carryOver ? now.opened : now.opened + 1, name, session, saved: null, profile: drawing.profile, rulesChanged: false, drawing, underlay, revision: carryOver ? revision : null,
+        opened: carryOver ? now.opened : now.opened + 1, name, preset: null, session, saved: null, profile: drawing.profile, rulesChanged: false, drawing, underlay, revision: carryOver ? revision : null,
       }));
     } catch (error) {
       if (current.current !== own) return;
@@ -102,8 +109,20 @@ export const useProject = () => {
     // A drawing that is still being read would take the place of this file.
     current.current?.cancel();
     setWaiting(null);
-    setProject((now) => ({ ...fresh(name, opened.session), opened: now.opened + 1 }));
+    setProject((now) => ({ ...fresh({ name }, opened.session), opened: now.opened + 1 }));
   }, [read]);
+
+  const start = async (preset: Preset) => {
+    current.current?.cancel();
+    setWaiting(null);
+    setProblem(null);
+    try {
+      const findings = await presetFindings(preset);
+      setProject((now) => ({ ...fresh({ preset }, openSession(findings)), opened: now.opened + 1 }));
+    } catch (error) {
+      setProblem({ code: 'failed', detail: String(error) });
+    }
+  };
 
   const open = async (files: readonly File[]) => {
     setProblem(null);
@@ -112,7 +131,7 @@ export const useProject = () => {
       const opened = await openFiles(files);
       const file = opened.kind === 'drawing' ? opened.file : files[0];
       const name = (file?.name ?? '').replace(/(\.spacetwin)?\.[^.]*$/, '');
-      if (dirty || (opened.kind === 'drawing' && project.name !== null)) setWaiting({ opened, name });
+      if (dirty || (opened.kind === 'drawing' && revisable)) setWaiting({ opened, name });
       else show(opened, name);
     } catch (error) {
       setProblem(error instanceof OpenError ? { code: error.problem, detail: error.message } : { code: 'failed', detail: String(error) });
@@ -134,7 +153,9 @@ export const useProject = () => {
   };
 
   return {
-    ...project, plan, dirty, reading, problem, waiting, open,
+    ...project, plan, dirty, revisable, reading, problem, waiting, open,
+    /** Starts from a building that needs no file. Asks first when changes would be lost. */
+    create: (preset: Preset) => { if (dirty) setWaiting({ preset }); else void start(preset); },
     apply: (command: EditCommand) => attempt((session, at) => change(session, command, at)),
     fitAll: () => attempt(fitAreas),
     undo: () => { setProblem(null); setProject({ ...project, session: undo(project.session) }); },
@@ -152,6 +173,7 @@ export const useProject = () => {
     /** Answers the question about the waiting file. */
     decide: (answer: 'open' | 'revise' | 'leave') => {
       if (answer === 'leave' || !waiting) setWaiting(null);
+      else if ('preset' in waiting) void start(waiting.preset);
       else if (answer === 'open') show(waiting.opened, waiting.name);
       // Rules that came with the new drawing count. Without them, those of the project still apply.
       else if (waiting.opened.kind === 'drawing') void read({ ...waiting.opened, profile: waiting.opened.profile === NEW_PROFILE ? project.profile : waiting.opened.profile }, waiting.name, true);
@@ -159,7 +181,7 @@ export const useProject = () => {
     save: async () => {
       try {
         const text = await projectText(project.session);
-        download(`${project.name ?? 'example'}.spacetwin.json`, text);
+        download(`${project.name ?? FILE_OF[project.preset ?? 'blank']}.spacetwin.json`, text);
         // Changes made while the file was being written are not in it.
         setProject((now) => ({ ...now, saved: plan }));
       } catch (error) {

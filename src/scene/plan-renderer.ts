@@ -1,8 +1,8 @@
 import {
   AddEquation, AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, Camera, Color, CustomBlending, DataTexture, DecrementWrapStencilOp,
-  DoubleSide, FloatType, FrontSide, GLSL3, GreaterDepth, HalfFloatType, IncrementWrapStencilOp, LessEqualDepth, LinearFilter, LinearSRGBColorSpace,
+  DoubleSide, FloatType, FrontSide, GLSL3, GreaterDepth, HalfFloatType, IncrementWrapStencilOp, InstancedBufferAttribute, InstancedBufferGeometry, LessEqualDepth, LinearFilter, LinearSRGBColorSpace,
   Matrix4, Mesh as ThreeMesh, NearestFilter, NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RawShaderMaterial,
-  RGBAFormat, Scene, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
+  RGBAFormat, Scene, Sphere, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import type { IUniform, ShaderMaterialParameters, Texture } from 'three';
 import type { Region } from '../core/geometry.ts';
@@ -11,11 +11,12 @@ import type { Camera as Standpoint } from './camera.ts';
 import { MeshBuilder } from './mesh.ts';
 import type { Mesh } from './mesh.ts';
 import { CUT_M } from './plan-mesh.ts';
+import type { Glow } from './lamps.ts';
 import type { Hit } from './pick.ts';
 import type { PlanMeshes } from './plan-mesh.ts';
 import type { Bounds, ViewBox } from './plan-paths.ts';
 import {
-  CAP_FRAGMENT, COUNT_FRAGMENT, COUNT_VERTEX, FULL_VERTEX, HEIGHT_FRAGMENT, HEIGHT_VERTEX, HIGHEST_FRAGMENT, LIGHT_FRAGMENT, LINE_FRAGMENT, LINE_VERTEX,
+  CAP_FRAGMENT, COUNT_FRAGMENT, COUNT_VERTEX, FULL_VERTEX, GLOW_FRAGMENT, GLOW_VERTEX, HEIGHT_FRAGMENT, HEIGHT_VERTEX, HIGHEST_FRAGMENT, LIGHT_FRAGMENT, LINE_FRAGMENT, LINE_VERTEX,
   MASK_FRAGMENT, MASK_VERTEX, PLACE_FRAGMENT, PLACE_VERTEX, PLAN_FRAGMENT, PLAN_VERTEX, SMOOTH_FRAGMENT,
 } from './shaders.ts';
 import { LOOKS, PATTERNS, SURFACES } from './surfaces.ts';
@@ -115,7 +116,7 @@ export class PlanRenderer {
   readonly #uniforms = {
     view: { value: new Matrix4() }, looks: { value: this.#looks }, heights: { value: null as Texture | null }, light: { value: null as Texture | null }, mask: { value: null as Texture | null },
     heights4: { value: null as Texture | null }, area: { value: new Vector4() }, passes: { value: 1 }, dim: { value: 1 }, eye: { value: new Vector4() }, sun: { value: SUN },
-    cut: { value: new Vector2(UNCUT, UNCUT) }, front: { value: new Vector4() }, aside: { value: 0 },
+    glow: { value: null as Texture | null }, cut: { value: new Vector2(UNCUT, UNCUT) }, front: { value: new Vector4() }, aside: { value: 0 },
   };
   readonly #built = material(PLAN_VERTEX, PLAN_FRAGMENT, { ...this.#uniforms, alpha: { value: 1 } }, { defines: { CUT: '' } });
   readonly #leaving = material(COUNT_VERTEX, COUNT_FRAGMENT, this.#uniforms, { ...COUNTING, side: BackSide, stencilZPass: IncrementWrapStencilOp });
@@ -129,6 +130,9 @@ export class PlanRenderer {
   readonly #clear = material(PLAN_VERTEX, PLAN_FRAGMENT, { ...this.#uniforms, alpha: { value: 0.35 } }, {
     defines: { CUT: '', GLASS: '' }, side: DoubleSide, ...OVERLAY,
   });
+  /** Lamps let the plan below shine through. */
+  readonly #shining = material(PLAN_VERTEX, PLAN_FRAGMENT, { ...this.#uniforms, alpha: { value: 0.72 } }, { defines: { CUT: '', GLOW: '' }, ...OVERLAY });
+  readonly #glowing = material(GLOW_VERTEX, GLOW_FRAGMENT, { area: this.#uniforms.area }, { depthTest: false, side: DoubleSide, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor });
   readonly #find = material(PLACE_VERTEX, PLACE_FRAGMENT, this.#uniforms, { side: DoubleSide });
   readonly #findCut = material(PLACE_VERTEX, PLACE_FRAGMENT, this.#uniforms, { side: DoubleSide, defines: { CUT: '' } });
   readonly #halfWidth = { value: 0.05 };
@@ -197,6 +201,7 @@ export class PlanRenderer {
     add(geometryOf(meshes.items), this.#solid, 1);
     add(geometryOf(meshes.floors), this.#solid, 2);
     const glass = add(geometryOf(meshes.glass), this.#clear, 6);
+    const lamps = add(geometryOf(meshes.lamps), this.#shining, 8);
     this.#aside = [add(lintels, this.#built, 0), ...[structure, lintels].flatMap((g) => [add(g, this.#leaving, 3), add(g, this.#entering, 4)])];
     this.#cap.frustumCulled = false;
     this.#cap.renderOrder = 5;
@@ -224,7 +229,7 @@ export class PlanRenderer {
 
     // Heights, without the glass.
     this.#scene.overrideMaterial = this.#heightMaterial;
-    const over = [glass, this.#cap, ...this.#lines, ...this.#aside];
+    const over = [glass, lamps, this.#cap, ...this.#lines, ...this.#aside];
     for (const part of over) part.visible = false;
     this.#gl.setRenderTarget(heights);
     this.#gl.setClearColor(0x000000, 0);
@@ -233,6 +238,10 @@ export class PlanRenderer {
     this.#scene.overrideMaterial = null;
     for (const part of over) part.visible = true;
     for (const [from, to] of [[heights, heights4], [heights4, heights16]] as const) this.#fill(material(FULL_VERTEX, HIGHEST_FRAGMENT, { heights: { value: from.texture } }), to);
+    // Without lamps one dark texel is enough.
+    const glow = meshes.glows.length > 0 ? target(Math.ceil(w / 2), Math.ceil(h / 2), false, LinearFilter) : target(1, 1);
+    this.#uniforms.glow.value = glow.texture;
+    this.#shine(meshes.glows, glow);
     return this.#bake({ heights, heights4, heights16, raw, light }, texel);
   }
 
@@ -292,7 +301,7 @@ export class PlanRenderer {
     const usual = this.#parts.map((part) => [part, part.material, part.visible] as const);
     for (const [part, look, visible] of usual) {
       part.material = look === this.#solid ? this.#find : this.#findCut;
-      part.visible = visible && (look === this.#built || look === this.#solid || look === this.#clear);
+      part.visible = visible && (look === this.#built || look === this.#solid || look === this.#clear || look === this.#shining);
     }
     for (const part of [this.#cap, ...this.#lines]) part.visible = false;
     this.#gl.setRenderTarget(this.#found);
@@ -350,7 +359,7 @@ export class PlanRenderer {
     this.#disposed = true;
     cancelAnimationFrame(this.#frame);
     this.#clearPlan();
-    for (const part of [this.#cap.geometry, this.#cap.material, ...this.#lines.flatMap((l) => [l.geometry, l.material]), this.#find, this.#findCut, this.#found, this.#built, this.#leaving, this.#entering, this.#solid, this.#clear, this.#heightMaterial, this.#maskMaterial, this.#full, this.#looks]) part.dispose();
+    for (const part of [this.#cap.geometry, this.#cap.material, ...this.#lines.flatMap((l) => [l.geometry, l.material]), this.#find, this.#findCut, this.#found, this.#built, this.#leaving, this.#entering, this.#solid, this.#clear, this.#shining, this.#glowing, this.#heightMaterial, this.#maskMaterial, this.#full, this.#looks]) part.dispose();
     this.#gl.dispose();
   }
 
@@ -424,6 +433,28 @@ export class PlanRenderer {
     }
     this.#gl.render(scene, this.#camera);
     if (!keep) shader.dispose();
+  }
+
+  /** Adds up the light of all lamps on the floors they light. */
+  #shine(glows: readonly Glow[], target: WebGLRenderTarget): void {
+    const scene = new Scene();
+    const parts = glows.map(({ floor, lamps, tints }) => {
+      const geometry = new InstancedBufferGeometry();
+      geometry.setAttribute('position', new BufferAttribute(floor, 2)).setAttribute('lamp', new InstancedBufferAttribute(lamps, 4)).setAttribute('tint', new InstancedBufferAttribute(tints, 3));
+      geometry.instanceCount = lamps.length / 4;
+      // Its places have two values, which Three.js could not measure.
+      geometry.boundingSphere = new Sphere();
+      const part = new ThreeMesh(geometry, this.#glowing);
+      part.frustumCulled = false;
+      part.frustumCulled = false;
+      scene.add(part);
+      return geometry;
+    });
+    this.#gl.setRenderTarget(target);
+    this.#gl.setClearColor(0x000000, 1);
+    this.#gl.clear();
+    if (parts.length > 0) this.#gl.render(scene, this.#camera);
+    for (const geometry of parts) geometry.dispose();
   }
 
   #bake({ heights, heights4, heights16, raw, light }: Record<'heights' | 'heights4' | 'heights16' | 'raw' | 'light', WebGLRenderTarget>, texel: number): Promise<void> {

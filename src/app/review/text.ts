@@ -4,14 +4,15 @@ import type { FloorPlan } from '../../core/schema/index.ts';
 import type { Progress } from '../../runtime/read-drawing.ts';
 import type { Lang } from '../lang.ts';
 import type { ProblemCode } from '../project.ts';
+import type { Preset } from '../../presets/index.ts';
 
-export type Tool = 'select' | 'split' | 'wall' | 'opening' | 'space';
+export type Tool = 'select' | 'item' | 'room' | 'split' | 'wall' | 'opening' | 'space';
 export type ListName = 'review' | 'spaces' | 'areas' | 'layers' | 'blocks' | 'revision';
 type OpeningKind = FloorPlan['openings'][number]['kind'];
 type ItemCategory = FloorPlan['items'][number]['category'];
 
 /** Uses a space can have. The rendered plan chooses its floor by them. */
-export const SPACE_TYPES = ['unspecified', 'office', 'meeting', 'lobby', 'corridor', 'production', 'cleanroom', 'storage', 'mechanical', 'restroom', 'stairs', 'elevator', 'rest', 'exhibition'] as const;
+export const SPACE_TYPES = ['unspecified', 'office', 'meeting', 'lobby', 'corridor', 'production', 'cleanroom', 'storage', 'mechanical', 'restroom', 'stairs', 'elevator', 'rest', 'exhibition', 'living', 'bedroom', 'kitchen', 'bathroom', 'entrance', 'balcony'] as const;
 export const CATEGORIES = ['wall', 'column', 'door', 'window', 'shutter', 'furniture', 'fixture', 'equipment', 'lighting', 'room-tag', 'boundary', 'ignore'] as const satisfies readonly Category[];
 export const ITEM_CATEGORIES = ['furniture', 'fixture', 'equipment', 'lighting'] as const satisfies readonly ItemCategory[];
 export const OPENING_KINDS = ['door', 'window', 'shutter', 'open'] as const satisfies readonly OpeningKind[];
@@ -23,7 +24,9 @@ interface ReviewText {
   readonly save: string;
   readonly undo: string;
   readonly redo: string;
-  readonly example: string;
+  readonly create: string;
+  readonly preset: Readonly<Record<Preset, string>>;
+  readonly createHint: string;
   readonly changes: (n: number) => string;
   readonly unsaved: string;
   readonly stage: Readonly<Record<Progress['stage'], string>>;
@@ -39,6 +42,12 @@ interface ReviewText {
   readonly tool: Readonly<Record<Tool, string>>;
   readonly toolHint: Readonly<Record<Tool, string>>;
   readonly keys: string;
+  readonly shape: string;
+  readonly rectangle: string;
+  readonly corners: string;
+  readonly item: string;
+  readonly turn: string;
+  readonly spread: (room: string, n: number) => string;
   readonly finish: string;
   readonly removePoint: string;
   readonly thickness: string;
@@ -78,10 +87,34 @@ interface ReviewText {
   readonly category: Readonly<Record<Category, string>>;
   readonly noCategory: string;
   readonly openingKind: Readonly<Record<OpeningKind, string>>;
-  readonly element: Readonly<Record<'wall' | 'column' | 'boundary' | 'leak' | 'item', string>>;
-  readonly size: string;
+  readonly element: Readonly<Record<'wall' | 'column' | 'boundary' | 'leak', string>>;
   readonly allPlacements: (n: number) => string;
   readonly notAnItem: string;
+  readonly itemName: string;
+  readonly rotation: string;
+  readonly depth: string;
+  readonly height: string;
+  readonly base: string;
+  readonly sill: string;
+  readonly flux: string;
+  readonly colour: string;
+  readonly lampNote: string;
+  readonly copy: string;
+  readonly turnBy: (degrees: number) => string;
+  readonly heightForAll: (n: number) => string;
+  readonly sameHere: (n: number) => string;
+  readonly severalItems: string;
+  readonly floorFinish: string;
+  readonly wallFinish: string;
+  readonly byUse: (finish: string) => string;
+  readonly mixed: string;
+  readonly roomFinish: string;
+  readonly asWalls: string;
+  readonly bothSides: string;
+  readonly way: string;
+  readonly ways: Readonly<Record<'single' | 'double' | 'slide', string>>;
+  readonly flipHinge: string;
+  readonly flipSide: string;
   readonly areasHint: string;
   readonly match: string;
   readonly matched: (n: number, all: number) => string;
@@ -113,7 +146,9 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
     open: '파일 열기',
     openHint: 'DXF 도면이나 저장한 파일(.spacetwin.json)을 엽니다. 도면용 규칙 파일(.json)을 함께 골라도 됩니다. 파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않습니다.',
     save: '파일로 저장', undo: '되돌리기', redo: '다시 하기',
-    example: '예시 공장',
+    create: '새로 만들기',
+    preset: { factory: '예시 공장', apartment: '예시 아파트', blank: '빈 평면' },
+    createHint: '빈 평면에서는 도면 없이 방을 직접 그립니다. 예시 아파트와 예시 공장은 가상의 건물입니다.',
     changes: (n) => `수정 ${String(n)}건`,
     unsaved: '저장하지 않음',
     stage: { read: '도면 읽는 중', expand: '블록 펼치는 중', walls: '벽과 문 찾는 중', spaces: '공간 나누는 중', outlines: '윤곽 맞추는 중', underlay: '화면에 그릴 선 준비 중' },
@@ -126,6 +161,7 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
       apart: '두 공간이 맞닿아 있지 않아 합칠 수 없습니다. 사이의 벽을 빼거나, 묶기로 한 구역으로 만들어 주세요.', 'number-taken': '같은 실번호를 쓰는 공간이 이미 있습니다.',
       'no-wall': '가까운 곳에 벽이 없습니다. 벽 위를 골라 주세요.', 'no-room': '그 자리에는 이 폭이 들어가지 않습니다. 폭을 줄이거나 다른 곳을 골라 주세요.',
       'one-space': '벽 양쪽이 같은 공간이라 문이나 창을 둘 수 없습니다.', overlap: '그 자리를 이미 다른 공간이 쓰고 있습니다.', 'too-small': '너무 작거나, 그 자리에 빈 바닥이 없습니다.',
+      outside: '물품은 공간의 바닥에만 놓을 수 있습니다. 벽 위나 건물 밖은 안 됩니다.',
       nothing: '바꿀 것이 없습니다. 이미 그렇게 되어 있거나 더 맞출 수 없습니다.',
       'not-json': '파일이 깨져 읽을 수 없습니다.', unknown: '알 수 없는 파일입니다. DXF 도면이나 이 화면에서 저장한 파일을 골라 주세요.', invalid: '저장 파일의 내용이 규격과 맞지 않습니다.',
       'bad-profile': '규칙 파일의 내용이 규격과 맞지 않습니다.', 'too-many': '도면은 한 번에 하나만 열 수 있습니다.',
@@ -135,14 +171,17 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
       failed: '예상하지 못한 문제로 멈췄습니다. 메모리가 부족했을 수 있습니다.', broken: '평면에 문제가 있어 저장하지 않았습니다. 되돌리기로 마지막 수정을 취소한 뒤 다시 저장해 주세요.',
     },
     tools: '도구',
-    tool: { select: '고르기', split: '공간 나누기', wall: '벽 추가', opening: '문·창 추가', space: '공간 추가' },
+    tool: { select: '고르기', item: '물품 놓기', room: '방 그리기', split: '공간 나누기', wall: '벽 추가', opening: '문·창 추가', space: '공간 추가' },
     toolHint: {
-      select: '공간, 벽, 문, 경계, 설비를 눌러 고릅니다. Shift를 누르고 누르면 공간을 여러 개 고릅니다.',
+      select: '공간, 벽, 문, 경계, 가구와 설비, 조명을 눌러 고릅니다. Shift를 누르고 누르면 공간이나 물품을 여러 개 고릅니다. 고른 물품은 끌어서 옮기고, 둥근 손잡이를 끌거나 R을 눌러 돌립니다. Delete는 삭제입니다.',
+      item: '놓을 자리를 누릅니다. 벽과 옆 물품에 맞춰 붙고, Shift를 누르고 누르면 누른 자리에 그대로 놓입니다. R을 누르면 90° 돌아갑니다.',
+      room: '방의 모서리를 찍습니다. 선은 벽의 가운데이고, 이미 있는 벽은 함께 씁니다.',
       split: '고른 공간을 가로지르는 선을 찍고 완료를 누릅니다. 선 끝은 벽까지 이어집니다.',
       wall: '벽의 시작과 끝을 찍습니다.', opening: '문이나 창을 둘 벽 위를 누릅니다.',
       space: '빈 바닥의 둘레를 차례로 찍고 완료를 누릅니다. 벽과 다른 공간은 빼고 만듭니다.',
     },
-    keys: '끌면 움직이고, Ctrl을 누르고 휠을 돌리면 확대합니다. 키보드: 방향키로 십자선 이동, Enter로 누르기, + −로 확대, Esc로 취소.',
+    keys: '끌면 움직이고, Ctrl을 누르고 휠을 돌리면 확대합니다. 키보드: 방향키로 십자선 이동, Enter로 누르기, + −로 확대, Esc로 취소, Ctrl+Z로 되돌리기.',
+    shape: '모양', rectangle: '직사각형(모서리 2개)', corners: '여러 모서리', item: '물품', turn: '90° 돌리기', spread: (room, n) => `${room}에 고르게 놓기(${String(n)}개)`,
     finish: '완료', removePoint: '마지막 점 지우기',
     thickness: '벽 두께(m)', width: '폭(m)', kind: '종류',
     drawingLines: '도면 선', showAll: '전체 보기',
@@ -162,6 +201,7 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
     type: {
       unspecified: '정하지 않음', office: '사무', meeting: '회의', lobby: '로비·홀', corridor: '복도', production: '생산 구역', cleanroom: '클린룸', storage: '창고·하역장', mechanical: '기계실·전기실',
       restroom: '화장실·탈의실', stairs: '계단', elevator: '승강기', rest: '식사·휴게', exhibition: '전시·쇼룸',
+      living: '거실', bedroom: '침실', kitchen: '주방', bathroom: '욕실', entrance: '현관', balcony: '발코니',
     },
     apply: '적용', statedArea: '도면에 적힌 면적', around: '이 공간의 문과 경계', length: '길이', between: '양쪽 공간', outdoor: '외부',
     category: {
@@ -169,8 +209,13 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
     },
     noCategory: '규칙 없음',
     openingKind: { door: '문', window: '창', shutter: '셔터', open: '트인 곳' },
-    element: { wall: '벽', column: '기둥', boundary: '벽 없이 나눈 경계', leak: '외부로 열린 곳', item: '가구·설비' },
-    size: '크기', allPlacements: (n) => `같은 블록 ${String(n)}개에 모두 적용됩니다.`, notAnItem: '가구나 설비가 아님',
+    element: { wall: '벽', column: '기둥', boundary: '벽 없이 나눈 경계', leak: '외부로 열린 곳' },
+    allPlacements: (n) => `같은 블록 ${String(n)}개에 모두 적용됩니다.`, notAnItem: '가구나 설비가 아님',
+    itemName: '이름(시설물 라벨)', rotation: '방향(°)', depth: '깊이(m)', height: '높이(m)', base: '바닥에서의 높이(m)', sill: '아래쪽 높이(m)', flux: '밝기(lm)', colour: '색온도(K)',
+    lampNote: '조명은 그림용 근사로 그립니다. 조도를 계산한 값이 아닙니다.',
+    copy: '복사', turnBy: (degrees) => `${String(degrees)}° 돌리기`, heightForAll: (n) => `같은 블록 ${String(n)}개에 이 높이 적용`, sameHere: (n) => `이 방의 같은 물품 ${String(n)}개 고르기`, severalItems: '여러 물품',
+    floorFinish: '바닥 재질', wallFinish: '벽 마감', byUse: (finish) => `용도에 맞춤(${finish})`, mixed: '여러 가지', roomFinish: '이 방의 벽 마감', asWalls: '벽마다 정한 대로', bothSides: '벽의 양쪽 면에 함께 적용됩니다. 방 안쪽만 바꾸려면 방을 골라 바꿉니다.',
+    way: '여는 방식', ways: { single: '여닫이 한 짝', double: '여닫이 두 짝', slide: '미닫이' }, flipHinge: '경첩 위치 바꾸기', flipSide: '열리는 쪽 바꾸기',
     areasHint: '설계자가 도면에 그린 면적 경계와 인식한 공간을 비교합니다. 0.90 이상이면 일치로 봅니다.',
     match: '일치도', matched: (n, all) => `${String(all)}개 중 ${String(n)}개 일치`, fit: '이 경계로 나누기', fitAll: '맞지 않는 곳을 모두 맞추기', makeSpace: '이 경계로 공간 만들기', noAreas: '이 도면에는 설계자가 그린 면적 경계가 없습니다.',
     layersHint: '레이어 이름을 누르면 평면에서 그 선이 강조됩니다. 분류를 바꾼 뒤 다시 인식하면 수정한 내용은 그대로 다시 적용됩니다.',
@@ -182,6 +227,7 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
     command: {
       status: '확인 또는 제외', describe: '이름과 정보', split: '공간 나누기', merge: '공간 합치기', group: '묶기', ungroup: '묶음 풀기', fit: '경계에 맞추기', 'add-space': '공간 추가', 'add-wall': '벽 추가',
       'remove-wall': '벽 삭제', 'add-opening': '문·창 추가', 'remove-opening': '문·창 삭제', classify: '가구·설비 분류', dismiss: '이대로 두기',
+      'describe-opening': '문·창 정보', 'add-room': '방 그리기', finish: '재질', 'add-item': '물품 놓기', 'copy-item': '물품 복사', 'edit-item': '물품 수정', 'block-height': '블록 높이', 'remove-item': '물품 삭제',
     },
   },
   en: {
@@ -189,7 +235,9 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
     open: 'Open file',
     openHint: 'Opens a DXF drawing or a saved file (.spacetwin.json). You can choose a rules file for the drawing (.json) along with it. Files are read in this browser only and are not sent anywhere.',
     save: 'Save as file', undo: 'Undo', redo: 'Redo',
-    example: 'Example factory',
+    create: 'New',
+    preset: { factory: 'Example factory', apartment: 'Example apartment', blank: 'Empty plan' },
+    createHint: 'On an empty plan you draw rooms yourself, without a drawing. The example apartment and the example factory are invented buildings.',
     changes: (n) => (n === 1 ? '1 change' : `${String(n)} changes`),
     unsaved: 'Not saved',
     stage: { read: 'Reading the drawing', expand: 'Expanding blocks', walls: 'Finding walls and doors', spaces: 'Separating spaces', outlines: 'Fitting outlines', underlay: 'Preparing the lines to show' },
@@ -202,6 +250,7 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
       apart: 'The spaces do not touch, so they cannot be joined. Remove the wall between them, or group them as one zone.', 'number-taken': 'Another space already has this room number.',
       'no-wall': 'There is no wall nearby. Please pick a place on a wall.', 'no-room': 'This width does not fit there. Make it smaller or pick another place.',
       'one-space': 'The same space is on both sides of the wall, so no door or window can stand there.', overlap: 'Another space already covers that floor.', 'too-small': 'Too small, or there is no free floor in that place.',
+      outside: 'Things can only stand on the floor of a space, not on a wall or outside of the building.',
       nothing: 'Nothing to change. It is like that already, or it cannot be fitted any better.',
       'not-json': 'The file is damaged and cannot be read.', unknown: 'Unknown file. Please choose a DXF drawing or a file saved on this page.', invalid: 'The content of the saved file breaks the format.',
       'bad-profile': 'The content of the rules file breaks the format.', 'too-many': 'Only one drawing can be opened at a time.',
@@ -211,14 +260,17 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
       failed: 'Stopped by an unexpected problem. The memory may have run out.', broken: 'The plan has a fault, so nothing was saved. Undo the last change, then save again.',
     },
     tools: 'Tools',
-    tool: { select: 'Pick', split: 'Divide space', wall: 'Add wall', opening: 'Add door or window', space: 'Add space' },
+    tool: { select: 'Pick', item: 'Place things', room: 'Draw room', split: 'Divide space', wall: 'Add wall', opening: 'Add door or window', space: 'Add space' },
     toolHint: {
-      select: 'Click a space, wall, door, boundary or machine to pick it. Hold Shift to pick several spaces.',
+      select: 'Click a space, wall, door, boundary, lamp or a piece of furniture or equipment to pick it. Hold Shift to pick several spaces or things. Drag a picked thing to move it; drag its round handle or press R to turn it. Delete removes it.',
+      item: 'Click where it should stand. It settles beside walls and neighbours; hold Shift to place it exactly where you click. R turns it by 90°.',
+      room: 'Click the corners of the room. The line is the middle of the walls, and walls that are there already are shared.',
       split: 'Click a line across the picked space, then press Done. Its ends go on to the walls.',
       wall: 'Click the start and the end of the wall.', opening: 'Click the wall where the door or window belongs.',
       space: 'Click around the free floor, then press Done. Walls and other spaces are left out.',
     },
-    keys: 'Drag to move, hold Ctrl and turn the wheel to zoom. Keyboard: arrows move the cross, Enter clicks, + − zoom, Esc cancels.',
+    keys: 'Drag to move, hold Ctrl and turn the wheel to zoom. Keyboard: arrows move the cross, Enter clicks, + − zoom, Esc cancels, Ctrl+Z undoes.',
+    shape: 'Shape', rectangle: 'Rectangle (2 corners)', corners: 'Many corners', item: 'Thing', turn: 'Turn by 90°', spread: (room, n) => `Spread evenly in ${room} (${String(n)})`,
     finish: 'Done', removePoint: 'Remove last point',
     thickness: 'Wall thickness (m)', width: 'Width (m)', kind: 'Kind',
     drawingLines: 'Drawing lines', showAll: 'Show all',
@@ -238,6 +290,7 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
     type: {
       unspecified: 'Not decided', office: 'Office', meeting: 'Meeting', lobby: 'Lobby, hall', corridor: 'Corridor', production: 'Production', cleanroom: 'Clean room', storage: 'Storage, loading', mechanical: 'Mechanical, electrical',
       restroom: 'Restroom, changing', stairs: 'Stairs', elevator: 'Lift', rest: 'Dining, rest', exhibition: 'Exhibition',
+      living: 'Living room', bedroom: 'Bedroom', kitchen: 'Kitchen', bathroom: 'Bathroom', entrance: 'Entrance of a home', balcony: 'Balcony',
     },
     apply: 'Apply', statedArea: 'Area written in the drawing', around: 'Doors and boundaries of this space', length: 'Length', between: 'Between', outdoor: 'outside',
     category: {
@@ -245,8 +298,13 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
     },
     noCategory: 'No rule',
     openingKind: { door: 'Door', window: 'Window', shutter: 'Shutter', open: 'Open passage' },
-    element: { wall: 'Wall', column: 'Column', boundary: 'Boundary without a wall', leak: 'Opening to the outside', item: 'Furniture, equipment' },
-    size: 'Size', allPlacements: (n) => `Applies to all ${String(n)} placements of this block.`, notAnItem: 'Neither furniture nor equipment',
+    element: { wall: 'Wall', column: 'Column', boundary: 'Boundary without a wall', leak: 'Opening to the outside' },
+    allPlacements: (n) => `Applies to all ${String(n)} placements of this block.`, notAnItem: 'Neither furniture nor equipment',
+    itemName: 'Name (label)', rotation: 'Direction (°)', depth: 'Depth (m)', height: 'Height (m)', base: 'Height above floor (m)', sill: 'Lower edge (m)', flux: 'Brightness (lm)', colour: 'Colour temperature (K)',
+    lampNote: 'Light is drawn as an approximation for the picture. It is not a calculated illuminance.',
+    copy: 'Copy', turnBy: (degrees) => `Turn by ${String(degrees)}°`, heightForAll: (n) => `Use this height for all ${String(n)} of this block`, sameHere: (n) => `Pick all ${String(n)} of these in this room`, severalItems: 'Several things',
+    floorFinish: 'Floor', wallFinish: 'Wall surface', byUse: (finish) => `By use (${finish})`, mixed: 'Different ones', roomFinish: 'Walls of this room', asWalls: 'As set for each wall', bothSides: 'It applies to both sides of the wall. To change only the inside of a room, pick the room.',
+    way: 'Opens as', ways: { single: 'One leaf', double: 'Two leaves', slide: 'Sliding door' }, flipHinge: 'Hinge on the other end', flipSide: 'Open to the other side',
     areasHint: 'Compares the areas the designer outlined in the drawing with the recognised spaces. From 0.90 they count as matching.',
     match: 'Match', matched: (n, all) => `${String(n)} of ${String(all)} match`, fit: 'Divide along it', fitAll: 'Fit all that do not match', makeSpace: 'Make a space of it', noAreas: 'The designer outlined no areas in this drawing.',
     layersHint: 'Click a layer to highlight its lines on the plan. After you change what a layer means and recognise again, your changes are applied again.',
@@ -258,6 +316,7 @@ export const REVIEW_TEXT: Readonly<Record<Lang, ReviewText>> = {
     command: {
       status: 'Confirm or exclude', describe: 'Name and details', split: 'Divide space', merge: 'Join spaces', group: 'Group', ungroup: 'Undo group', fit: 'Fit to outline', 'add-space': 'Add space', 'add-wall': 'Add wall',
       'remove-wall': 'Delete wall', 'add-opening': 'Add door or window', 'remove-opening': 'Delete door or window', classify: 'Furniture and equipment', dismiss: 'Leave as it is',
+      'describe-opening': 'Door or window', 'add-room': 'Draw room', finish: 'Surface', 'add-item': 'Place things', 'copy-item': 'Copy', 'edit-item': 'Change things', 'block-height': 'Height of a block', 'remove-item': 'Delete things',
     },
   },
 };

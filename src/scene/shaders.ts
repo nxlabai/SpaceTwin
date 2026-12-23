@@ -234,6 +234,7 @@ uniform vec4 eye;         // where the picture is taken from, or with w = 0 the 
 uniform vec3 sun;
 uniform float alpha;
 uniform float aside;      // 1 when seen from the side
+uniform sampler2D glow;   // light of the lamps, 1 for 500 lx
 #ifdef CUT
 ${CUT_AT}#endif
 out vec4 result;
@@ -405,7 +406,15 @@ void main() {
   // On upright faces patterns run along the floor and up.
   vec2 face = level ? place.xy : vec2(dot(place.xy, normalize(vec2(-n.y, n.x) + 1e-6)), place.z);
   vec3 base = patterned(colour.rgb, face, pattern.x, pattern.y);
-  if (!level && pattern.x > 7.5) base *= seams(face, pattern.x < 8.5 ? vec2(pattern.y, pattern.y * 0.7) : vec2(1e6, pattern.y));
+#ifdef GLOW
+  // A lamp shines by itself. Where the plan is dimmed, it is dimmed as well.
+  result = onScreen(base * mix(dim, 1.0, texture(mask, (place.xy - area.xy) / area.zw).r), alpha);
+  return;
+#endif
+  if (!level && pattern.x > 7.5) {
+    if (pattern.x < 9.5) base *= seams(face, pattern.x < 8.5 ? vec2(pattern.y, pattern.y * 0.7) : vec2(1e6, pattern.y));
+    else if (pattern.x < 10.5) base *= 1.0 - 0.3 * lines(face.x / pattern.y, 0.012 / pattern.y, fwidth(face.x / pattern.y));
+  }
   float over;
   vec2 own;
   if (level) {
@@ -441,6 +450,9 @@ void main() {
   // Light bounces between the floor and the white walls, so corners and small rooms are less dark than the sky alone makes them.
   float sky = own.x / (1.0 - (0.42 + 0.4 * grey) * (1.0 - own.x));
   vec3 lit = base * (vec3(0.80, 0.815, 0.835) * sky + vec3(0.285, 0.265, 0.235) * own.y);
+  // Bright lamps add less and less, as in a photograph.
+  vec3 lamps = texture(glow, (place.xy + (level ? vec2(0.0) : n.xy * 0.2) - area.xy) / area.zw).rgb;
+  lit += base * lamps * (level ? 0.4 : 0.28) * mix(0.55, 1.0, own.x) / (1.0 + 0.7 * dot(lamps, vec3(0.2126, 0.7152, 0.0722)));
   // Smooth surfaces mirror a little of the bright surroundings.
   vec3 toEye = normalize(eye.xyz - place * eye.w);
   float shine = pow(max(0.0, dot(n, normalize(toEye + sun))), mix(60.0, 6.0, colour.a)) * (1.0 - colour.a);
@@ -462,6 +474,36 @@ void main() {
   }
 #endif
   result = onScreen(lit, alpha);
+}`;
+
+/**
+ * Light of the lamps on the floor, 1 for 500 lx: that of a point which shines downwards as a matt disc does. It makes the
+ * picture show where lamps are and what colour they have. It is no lighting calculation: nothing throws a shadow in it.
+ */
+export const GLOW_VERTEX = /* glsl */ `
+in vec2 position;
+in vec4 lamp;             // x, y, height, lumens
+in vec3 tint;
+uniform vec4 area;
+out vec2 place;
+flat out vec4 source;
+flat out vec3 colour;
+void main() {
+  place = position;
+  source = lamp;
+  colour = tint;
+  gl_Position = vec4((position - area.xy) / area.zw * 2.0 - 1.0, 0.0, 1.0);
+}`;
+export const GLOW_FRAGMENT = /* glsl */ `
+precision highp float;
+in vec2 place;
+flat in vec4 source;
+flat in vec3 colour;
+out vec4 result;
+void main() {
+  vec2 d = place - source.xy;
+  float h2 = source.z * source.z, r2 = h2 + dot(d, d);
+  result = vec4(colour * (source.w / 3.14159265 * h2 / (r2 * r2) / 500.0), 1.0);
 }`;
 
 /** White where the emphasised spaces are. */

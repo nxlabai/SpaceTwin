@@ -8,7 +8,7 @@ export const band = ([a, b]: readonly [Point, Point], width: number): Point[] =>
   return [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]];
 };
 
-export const itemRing = ({ positionM: [x, y], rotationDeg, widthM, depthM }: FloorPlan['items'][number]): Point[] => {
+export const itemRing = ({ positionM: [x, y], rotationDeg, widthM, depthM }: Pick<FloorPlan['items'][number], 'positionM' | 'rotationDeg' | 'widthM' | 'depthM'>): Point[] => {
   const angle = (rotationDeg * Math.PI) / 180;
   const [dx, dy] = [(Math.cos(angle) * widthM) / 2, (Math.sin(angle) * widthM) / 2];
   return band([[x - dx, y - dy], [x + dx, y + dy]], depthM);

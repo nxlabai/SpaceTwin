@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CATALOGUE } from '../../src/core/catalogue.ts';
 import { itemModel, usualHeight } from '../../src/core/item-model.ts';
 import type { ItemKind } from '../../src/core/item-model.ts';
 import type { FloorPlan, ItemShape } from '../../src/core/schema/index.ts';
@@ -78,4 +79,31 @@ it('heights are marked as estimates, and machines keep the height of the rules f
   expect(usualHeight('equipment', single(2.4, 2))).toBeNull();
   expect(usualHeight('lighting', single(1.2, 0.3))).toBeNull();
   expect(usualHeight('furniture', undefined)).toBeNull();
+});
+
+describe('things from the catalogue', () => {
+  it.each(CATALOGUE.map((c) => [c.id, c] as const))('%s is what it says, as high as it says, and stays inside its outline', (id, item) => {
+    const model = itemModel(item.category, item, false, id);
+    expect(model.kind).toBe(item.kind);
+    expect(model.solids.length).toBeGreaterThan(0);
+    expect(Math.max(...model.solids.filter((s) => s.surface !== 'device' || id === 'television').map((s) => s.toM))).toBeCloseTo(model.heightM, 6);
+    // Pictures stretch the model to the height of the item, which must not spoil its proportions. Lamps are one plain body.
+    if (item.kind !== 'lamp') {
+      expect(item.heightM / model.heightM).toBeGreaterThan(0.5);
+      expect(item.heightM / model.heightM).toBeLessThan(2);
+    }
+    // Leaves reach over the outline.
+    const slack = item.kind === 'plant' ? 0.1 : 0.011;
+    for (const { outline, fromM, toM } of model.solids) {
+      expect(toM).toBeGreaterThan(fromM);
+      for (const [x, y] of outline) {
+        expect(Math.abs(x)).toBeLessThanOrEqual(item.widthM / 2 + slack);
+        expect(Math.abs(y)).toBeLessThanOrEqual(item.depthM / 2 + slack);
+      }
+    }
+  });
+
+  it('has no id twice', () => {
+    expect(new Set(CATALOGUE.map((c) => c.id)).size).toBe(CATALOGUE.length);
+  });
 });

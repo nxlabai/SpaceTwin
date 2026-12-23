@@ -13,7 +13,7 @@ export type EditProblem =
   | 'missing'
   | 'no-division' | 'apart' | 'number-taken' | 'no-wall' | 'no-room' | 'one-space' | 'overlap' | 'too-small'
   /** Everything is like that already. */
-  | 'nothing';
+  | 'nothing' | 'outside';
 
 export class EditError extends Error {
   readonly problem: EditProblem;

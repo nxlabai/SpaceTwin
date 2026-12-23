@@ -20,8 +20,8 @@ export function OverviewPage({ module: m, lang, project, selected, onSelect }: P
       </header>
       <div className="with-panel">
         <figure>
-          <PlanView plan={plan} label={project.name ?? t.planLabel} lang={lang} selected={selected} onSelect={onSelect} />
-          {project.name === null ? <figcaption>{t.planCaption}</figcaption> : null}
+          <PlanView plan={plan} label={project.name ?? t.planLabel[project.preset ?? 'blank']} lang={lang} selected={selected} onSelect={onSelect} />
+          {project.preset === null || project.preset === 'blank' ? null : <figcaption>{t.planCaption[project.preset]}</figcaption>}
         </figure>
         <SpacePanel plan={plan} lang={lang} selected={selected} onSelect={onSelect} />
       </div>

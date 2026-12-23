@@ -16,6 +16,7 @@ import { ISOMETRIC, WHOLE } from './view.ts';
 export interface Layers {
   readonly openings: boolean;
   readonly items: boolean;
+  readonly lamps: boolean;
   readonly names: boolean;
 }
 interface ShapesProps {
@@ -31,7 +32,7 @@ interface ShapesProps {
   readonly picture?: boolean;
 }
 
-export const ALL_LAYERS: Layers = { openings: true, items: true, names: true };
+export const ALL_LAYERS: Layers = { openings: true, items: true, lamps: true, names: true };
 /** The plan itself, drawn anew only when it changes: a real one has hundreds of spaces and thousands of walls. */
 export const PlanShapes = memo(function PlanShapes({ plan, paths, lang, selected, onSelect, layers, size, picture = false }: ShapesProps) {
   const spaces = useMemo(() => new Map(plan.spaces.map((s) => [s.id, s])), [plan]);
@@ -54,6 +55,7 @@ export const PlanShapes = memo(function PlanShapes({ plan, paths, lang, selected
         </>
       ) : null}
       <path className="boundary" d={paths.boundaries} />
+      {layers.lamps ? <path className="lamps" d={paths.lamps} /> : null}
       {layers.names ? paths.spaces.map((s) => {
         const space = spaces.get(s.id);
         if (!space) return null;
@@ -68,6 +70,12 @@ export const PlanShapes = memo(function PlanShapes({ plan, paths, lang, selected
             {both ? <tspan className="area" x={s.label[0]} dy={size * 1.35}>{area}</tspan> : null}
           </text>
         );
+      }) : null}
+      {layers.names && layers.items ? plan.items.map((item) => {
+        if (!item.name || item.status === 'rejected') return null;
+        const name = nameIn(item.name, lang);
+        if (textWidth(name) * size > Math.max(item.widthM, item.depthM)) return null;
+        return <text key={item.id} className="thing" x={item.positionM[0]} y={-item.positionM[1] + 0.35 * size} fontSize={size} strokeWidth={size * 0.28}>{name}</text>;
       }) : null}
     </>
   );
@@ -90,7 +98,7 @@ export function PlanView({ plan, label, lang, selected, onSelect }: Props) {
   const [emphasis, setEmphasis] = useState(false);
   const [view, setView] = useState(WHOLE);
   const [stand, setStand] = useState(ISOMETRIC);
-  const rendered = usePicture(plan, paths, true, mode !== 'lines');
+  const rendered = usePicture(plan, paths, ALL_LAYERS, mode !== 'lines');
   const box = fitBox(viewBoxAt(paths.bounds, PLAN_MARGIN_M), width, height);
   const chosen = useMemo(() => [selected], [selected]);
   const failed = rendered.state === 'failed';

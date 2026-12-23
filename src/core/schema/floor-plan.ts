@@ -66,6 +66,8 @@ const spaceSchema = element({
   statedAreaM2: positive.optional(),
   ceilingHeightM: sourced(positive),
   floorFinish: sourced(idSchema),
+  /** Surface of the walls as seen from inside. Without it, each wall shows its own. */
+  wallFinish: sourced(idSchema).optional(),
   /** Set when several spaces are calculated as one zone: the space that stands for all of them. */
   zoneId: idSchema.optional(),
 });
@@ -118,6 +120,10 @@ const itemSchema = element({
   widthM: positive,
   depthM: positive,
   heightM: sourced(positive),
+  /** Given by the user, such as the name of a machine. Shown as a label. */
+  name: planLabelSchema.optional(),
+  /** Light a lamp gives. Drawings do not hold it. */
+  light: z.strictObject({ fluxLm: sourced(positive), colourK: sourced(positive) }).optional(),
 });
 
 /**
@@ -216,7 +222,10 @@ export const floorPlanSchema = z.strictObject({
     checkJoins(o.joins, ['openings', i, 'joins']);
   });
   plan.virtualBoundaries.forEach((v, i) => { checkJoins(v.joins, ['virtualBoundaries', i, 'joins']); });
-  plan.items.forEach((item, i) => { checkSpace(item.spaceId, ['items', i, 'spaceId']); });
+  plan.items.forEach((item, i) => {
+    checkSpace(item.spaceId, ['items', i, 'spaceId']);
+    if (item.light && item.category !== 'lighting') issue('only lamps give light', ['items', i, 'light']);
+  });
   plan.sensors.forEach((sensor, i) => { checkSpace(sensor.spaceId, ['sensors', i, 'spaceId']); });
 });
 export type FloorPlan = z.infer<typeof floorPlanSchema>;

@@ -61,7 +61,7 @@ describe.each(LANGS)('pages in %s', (lang) => {
       const space = EXAMPLE.base.spaces.find((s) => s.ceilingHeightM.basis === basis);
       expect(panel(space?.id ?? '')).toContain(`<span class="basis ${basis}">${t.basis[basis]}</span>`);
     }
-    expect(mainOf(render('spatial', lang))).toContain(t.planCaption);
+    expect(mainOf(render('spatial', lang))).toContain(t.planCaption.factory);
     expect(mainOf(render('overview', lang))).toMatch(new RegExp(`<dt>${t.floor}</dt><dd>[^<]+<span class="basis assumed">${t.basis.assumed}</span>`));
   });
 });

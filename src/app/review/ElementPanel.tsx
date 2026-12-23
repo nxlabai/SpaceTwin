@@ -6,13 +6,15 @@ import { Basis } from '../components/SpacePanel.tsx';
 import { formatNumber, nameIn } from '../lang.ts';
 import type { Lang } from '../lang.ts';
 import { TEXT } from '../text.ts';
-import { ITEM_CATEGORIES, REVIEW_TEXT, SPACE_TYPES } from './text.ts';
+import { FloorPicker, RoomPicker, WallPicker } from './FinishPicker.tsx';
+import { ItemPanel } from './ItemPanel.tsx';
+import { REVIEW_TEXT, SPACE_TYPES } from './text.ts';
 
 interface Props {
   readonly plan: FloorPlan;
   readonly lang: Lang;
   readonly picked: readonly string[];
-  readonly onPick: (id: string) => void;
+  readonly onPick: (ids: readonly string[]) => void;
   readonly onEdit: (command: EditCommand) => void;
 }
 
@@ -25,9 +27,12 @@ export function ElementPanel(props: Props) {
   const t = REVIEW_TEXT[lang];
   const spaces = plan.spaces.filter((s) => picked.includes(s.id));
   const [space] = spaces;
+  const items = plan.items.filter((i) => picked.includes(i.id)).sort((a, b) => picked.indexOf(a.id) - picked.indexOf(b.id));
+  const version = `${picked.join(' ')} ${String(plan.edits.length)}`;
   return (
     <section className="element" aria-label={t.chosen}>
-      {spaces.length > 1 ? <SeveralSpaces {...props} spaces={spaces} /> : space ? <OneSpace key={`${space.id} ${String(plan.edits.length)}`} {...props} space={space} /> : <OtherElement {...props} />}
+      {spaces.length > 1 ? <SeveralSpaces {...props} spaces={spaces} /> : space ? <OneSpace key={version} {...props} space={space} />
+        : items.length > 0 ? <ItemPanel key={version} {...props} items={items} /> : <OtherElement key={version} {...props} />}
     </section>
   );
 }
@@ -46,6 +51,7 @@ function SeveralSpaces({ lang, spaces, onEdit }: Props & { readonly spaces: read
         <button type="button" onClick={() => { onEdit({ type: 'status', targets, status: 'confirmed' }); }}>{t.confirm}</button>
         <button type="button" onClick={() => { onEdit({ type: 'status', targets, status: 'rejected' }); }}>{t.exclude}</button>
       </div>
+      <div className="fields"><FloorPicker lang={lang} spaces={spaces} onEdit={onEdit} /><RoomPicker lang={lang} spaces={spaces} onEdit={onEdit} /></div>
     </>
   );
 }
@@ -104,6 +110,10 @@ function OneSpace({ plan, lang, space, onPick, onEdit }: Props & { readonly spac
             <label>{own.ceiling} (m)<input name="height" type="number" min="0.1" max="100" step="any" defaultValue={space.ceilingHeightM.value} required /></label>
             <button type="submit">{t.apply}</button>
           </form>
+          <div className="fields">
+            <FloorPicker lang={lang} spaces={[space]} onEdit={onEdit} />
+            <RoomPicker lang={lang} spaces={[space]} onEdit={onEdit} />
+          </div>
         </>
       )}
       {around.length > 0 ? (
@@ -111,7 +121,7 @@ function OneSpace({ plan, lang, space, onPick, onEdit }: Props & { readonly spac
           <h3>{t.around}</h3>
           <ul className="links">
             {around.map(({ id, joins, text }) => (
-              <li key={id}><button type="button" className="plain" onClick={() => { onPick(id); }}>{text} → {nameOf(plan, joins[0] === space.id ? joins[1] : joins[0], lang)}</button></li>
+              <li key={id}><button type="button" className="plain" onClick={() => { onPick([id]); }}>{text} → {nameOf(plan, joins[0] === space.id ? joins[1] : joins[0], lang)}</button></li>
             ))}
           </ul>
         </>
@@ -125,7 +135,7 @@ const nameOf = (plan: FloorPlan, id: string, lang: Lang): string => {
   return space ? nameIn(space.name, lang) : REVIEW_TEXT[lang].outdoor;
 };
 
-/** Walls, columns, openings, boundaries and items. */
+/** Walls, columns, openings and boundaries. */
 function OtherElement({ plan, lang, picked, onEdit }: Props) {
   const [t, own] = [REVIEW_TEXT[lang], TEXT[lang]];
   const [id] = picked;
@@ -133,13 +143,12 @@ function OtherElement({ plan, lang, picked, onEdit }: Props) {
   const column = plan.columns.find((c) => c.id === id);
   const opening = plan.openings.find((o) => o.id === id);
   const boundary = plan.virtualBoundaries.find((v) => v.id === id);
-  const item = plan.items.find((i) => i.id === id);
-  const element = wall ?? column ?? opening ?? boundary ?? item;
+  const element = wall ?? column ?? opening ?? boundary;
   if (!element) return <p>{t.nothingChosen}</p>;
   const targets = [element.id];
   const metres = (value: number) => `${formatNumber(value, lang, 2)} m`;
   const joins = opening?.joins ?? boundary?.joins;
-  const title = wall ? t.element.wall : column ? t.element.column : opening ? t.openingKind[opening.kind] : boundary ? (boundary.joins.includes(OUTDOOR) ? t.element.leak : t.element.boundary) : t.element.item;
+  const title = wall ? t.element.wall : column ? t.element.column : opening ? t.openingKind[opening.kind] : boundary?.joins.includes(OUTDOOR) ? t.element.leak : t.element.boundary;
   return (
     <>
       <h2>{title} <small>{element.id} · {own.checked[element.status]}</small></h2>
@@ -147,8 +156,8 @@ function OtherElement({ plan, lang, picked, onEdit }: Props) {
       {wall ? <p>{t.length} {metres(lengthOf(wall.axisM))}, {t.thickness.replace(/ \(m\)|\(m\)/, '')} {metres(wall.thicknessM.value)} <Basis of={wall.thicknessM.basis} lang={lang} /></p> : null}
       {opening ? <p>{t.width.replace(/ \(m\)|\(m\)/, '')} {metres(lengthOf(opening.spanM))}</p> : null}
       {boundary ? <p>{t.length} {metres(lengthOf(boundary.lineM))}</p> : null}
-      {item ? <p>{t.size} {metres(item.widthM)} × {metres(item.depthM)}, {nameOf(plan, item.spaceId, lang)}</p> : null}
-      {item ? <ItemCategory plan={plan} lang={lang} item={item} onEdit={onEdit} /> : null}
+      {wall && wall.status !== 'rejected' ? <><div className="fields"><WallPicker lang={lang} wall={wall} onEdit={onEdit} /></div><p>{t.bothSides}</p></> : null}
+      {opening && opening.status !== 'rejected' ? <OpeningFields lang={lang} opening={opening} onEdit={onEdit} /> : null}
       <div className="pills">
         {element.status === 'rejected' ? <button type="button" onClick={() => { onEdit({ type: 'status', targets, status: 'auto' }); }}>{t.restore}</button> : (
           <button type="button" aria-pressed={element.status === 'confirmed'} onClick={() => { onEdit({ type: 'status', targets, status: 'confirmed' }); }}>{t.confirm}</button>
@@ -156,28 +165,50 @@ function OtherElement({ plan, lang, picked, onEdit }: Props) {
         {boundary && !boundary.joins.includes(OUTDOOR) ? <button type="button" onClick={() => { onEdit({ type: 'merge', targets: [...boundary.joins] }); }}>{t.mergeAcross}</button> : null}
         {wall ? <button type="button" onClick={() => { onEdit({ type: 'remove-wall', target: wall.id }); }}>{t.remove}</button> : null}
         {opening ? <button type="button" onClick={() => { onEdit({ type: 'remove-opening', target: opening.id }); }}>{t.remove}</button> : null}
-        {(item ?? column) && element.status !== 'rejected' ? <button type="button" onClick={() => { onEdit({ type: 'status', targets, status: 'rejected' }); }}>{t.exclude}</button> : null}
+        {column && element.status !== 'rejected' ? <button type="button" onClick={() => { onEdit({ type: 'status', targets, status: 'rejected' }); }}>{t.exclude}</button> : null}
       </div>
     </>
   );
 }
 
-/** One decision for every placement of a block. */
-export function ItemCategory({ plan, lang, item, onEdit }: Pick<Props, 'plan' | 'lang' | 'onEdit'> & { readonly item: FloorPlan['items'][number] }) {
+type Opening = FloorPlan['openings'][number];
+/** Height and leaves of a door, window or shutter. */
+function OpeningFields({ lang, opening, onEdit }: Pick<Props, 'lang' | 'onEdit'> & { readonly opening: Opening }) {
   const t = REVIEW_TEXT[lang];
-  const { definitionId } = item;
+  const { swing, kind } = opening;
+  const target = opening.id;
+  const way = !swing || swing.side === 'both' ? 'slide' : swing.hinge === 'both' ? 'double' : 'single';
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const [height, sill] = [Number(form.get('height')), Number(form.get('sill') ?? opening.sillHeightM.value)];
+    onEdit({
+      type: 'describe-opening', target, ...(height > 0 && height !== opening.heightM.value ? { heightM: height } : {}), ...(sill >= 0 && sill !== opening.sillHeightM.value ? { sillHeightM: sill } : {}),
+    });
+  };
+  if (kind === 'open') return null;
   return (
-    <div className="fields">
-      <label>{t.meaning}
-        <select value={item.category} onChange={(e) => {
-          const category = ITEM_CATEGORIES.find((c) => c === e.currentTarget.value) ?? null;
-          onEdit({ type: 'classify', definitionId, category });
-        }}>
-          {ITEM_CATEGORIES.map((c) => <option key={c} value={c}>{t.category[c]}</option>)}
-          <option value="">{t.notAnItem}</option>
-        </select>
-      </label>
-      <p>{t.allPlacements(plan.items.filter((i) => i.definitionId === definitionId).length)}</p>
-    </div>
+    <>
+      {kind === 'door' ? (
+        <div className="fields">
+          <label>{t.way}
+            <select value={way} onChange={(e) => {
+              const next = e.currentTarget.value;
+              const side = swing && swing.side !== 'both' ? swing.side : 'left';
+              onEdit({ type: 'describe-opening', target, swing: next === 'slide' ? null : { hinge: next === 'double' ? 'both' : 'start', side } });
+            }}>
+              {(['single', 'double', 'slide'] as const).map((w) => <option key={w} value={w}>{t.ways[w]}</option>)}
+            </select>
+          </label>
+          {swing && way === 'single' ? <button type="button" onClick={() => { onEdit({ type: 'describe-opening', target, swing: { ...swing, hinge: swing.hinge === 'start' ? 'end' : 'start' } }); }}>{t.flipHinge}</button> : null}
+          {swing && way !== 'slide' ? <button type="button" onClick={() => { onEdit({ type: 'describe-opening', target, swing: { ...swing, side: swing.side === 'left' ? 'right' : 'left' } }); }}>{t.flipSide}</button> : null}
+        </div>
+      ) : null}
+      <form className="fields" onSubmit={submit}>
+        <label>{t.height} <Basis of={opening.heightM.basis} lang={lang} /><input name="height" type="number" min="0.1" max="50" step="any" defaultValue={opening.heightM.value} required /></label>
+        {kind === 'window' ? <label>{t.sill} <Basis of={opening.sillHeightM.basis} lang={lang} /><input name="sill" type="number" min="0" max="50" step="any" defaultValue={opening.sillHeightM.value} required /></label> : null}
+        <button type="submit">{t.apply}</button>
+      </form>
+    </>
   );
 }

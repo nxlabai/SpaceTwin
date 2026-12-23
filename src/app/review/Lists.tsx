@@ -6,6 +6,7 @@ import type { LayerInfo } from '../../cad/underlay.ts';
 import type { Category } from '../../cad/profile/profile.ts';
 import type { ReviewItem } from '../../cad/recognize/recognize.ts';
 import { areaWithHolesM2 } from '../../core/geometry.ts';
+import { catalogueItem } from '../../core/catalogue.ts';
 import type { Point } from '../../core/geometry.ts';
 import type { EditCommand, FloorPlan, Space } from '../../core/schema/index.ts';
 import { Basis } from '../components/SpacePanel.tsx';
@@ -13,7 +14,7 @@ import { formatNumber, nameIn } from '../lang.ts';
 import type { Lang } from '../lang.ts';
 import type { ProjectControl } from '../project.ts';
 import { TEXT } from '../text.ts';
-import { ItemCategory } from './ElementPanel.tsx';
+import { ItemCategory } from './ItemPanel.tsx';
 import { CATEGORIES, REVIEW_TEXT } from './text.ts';
 import type { ListName } from './text.ts';
 
@@ -218,7 +219,7 @@ function BlockList({ lang, project, onShow, onEdit }: Props) {
         return (
           <li key={id}>
             <button type="button" className="plain" onClick={() => { setShown({ ...shown, [id]: next }); onShow({ at: [item.positionM[0], item.positionM[1]], pick: item.id }); }}>
-              {t.block} {formatNumber(first.widthM, lang, 2)} × {formatNumber(first.depthM, lang, 2)} m
+              {catalogueItem(first.model)?.name[lang] ?? t.block} {formatNumber(first.widthM, lang, 2)} × {formatNumber(first.depthM, lang, 2)} m
             </button>
             <ItemCategory plan={plan} lang={lang} item={first} onEdit={onEdit} />
           </li>

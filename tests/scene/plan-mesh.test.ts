@@ -156,6 +156,24 @@ describe('planMeshes', () => {
     expect(planMeshes({ ...plan, items: [{ ...item, spaceId: shaft }] }).items.surface).toHaveLength(0);
   });
 
+  it('covers the walls of a room only on its side, and not over its doors and windows', () => {
+    const room = plan.spaces.find((s) => s.name.ko === '회의실-1');
+    if (!room) throw new Error('No room');
+    const wood = planMeshes({ ...plan, spaces: plan.spaces.map((s) => (s === room ? { ...s, wallFinish: { basis: 'user' as const, value: 'wood' } } : s)) });
+    const own = trianglesOf(wood.structure).filter((t) => t.surface === 'wall-wood');
+    expect(own.length).toBeGreaterThan(0);
+    const corners = own.flatMap((t) => t.corners);
+    const near = room.outlineM.map((p) => p[0]);
+    const across = room.outlineM.map((p) => p[1]);
+    // Inside the outline of the room, so the rooms next door keep their walls.
+    expect(corners.every(([x = 0, y = 0]) => x > Math.min(...near) - 0.001 && x < Math.max(...near) + 0.001 && y > Math.min(...across) - 0.001 && y < Math.max(...across) + 0.001)).toBe(true);
+    for (const { spanM: [a, b] } of plan.openings.filter((o) => o.kind === 'door' && o.joins.includes(room.id))) {
+      const [mx, my] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      expect(corners.some(([x = 0, y = 0]) => Math.hypot(x - mx, y - my) < 0.3)).toBe(false);
+    }
+    for (const v of openness(trianglesOf(wood.structure))) expect(Math.abs(v)).toBeLessThan(0.01);
+  });
+
   it('draws nothing that was rejected', () => {
     const gone = <T extends { readonly status: string }>(list: readonly T[]) => list.map((e) => ({ ...e, status: 'rejected' as const }));
     const none = planMeshes({ ...plan, spaces: gone(plan.spaces), walls: gone(plan.walls), columns: gone(plan.columns), openings: gone(plan.openings), virtualBoundaries: gone(plan.virtualBoundaries), items: gone(plan.items) });

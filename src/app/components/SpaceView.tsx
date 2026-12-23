@@ -24,6 +24,9 @@ interface Props {
   readonly lang: Lang;
   readonly picked: readonly string[];
   readonly onPick: (id: string | null, more: boolean) => void;
+  /** Turns the picked items by a quarter, or removes them. */
+  readonly onTurn?: () => void;
+  readonly onRemove?: () => void;
   readonly emphasis: boolean;
   readonly names: boolean;
   readonly view: View;
@@ -61,12 +64,13 @@ const STEP_DEG = 45;
 const TURN_MS = 350;
 const SPIN_MS = 12_000;
 
+const nothing = () => undefined;
 const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 const middleOf = ([a, b]: readonly Spot[]): Spot => (a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a ?? { x: 0, y: 0 });
 const apartOf = ([a, b]: readonly Spot[]): number => (a && b ? Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) : 1);
 
 /** The building from the side. It can be turned, moved, enlarged and picked from, with mouse, touch or keyboard. */
-export function SpaceView({ plan, paths, picture, label, lang, picked, onPick, emphasis, names, view, onView, stand, onStand, outline = null, mark = null }: Props) {
+export function SpaceView({ plan, paths, picture, label, lang, picked, onPick, onTurn = nothing, onRemove = nothing, emphasis, names, view, onView, stand, onStand, outline = null, mark = null }: Props) {
   const t = TEXT[lang].aside;
   const keysId = useId();
   const [measure, { width, height }] = useSize<SVGSVGElement>();
@@ -222,7 +226,7 @@ export function SpaceView({ plan, paths, picture, label, lang, picked, onPick, e
       ArrowLeft: () => { if (shift) go(-1, 0); else turn(-15, 0); }, ArrowRight: () => { if (shift) go(1, 0); else turn(15, 0); },
       ArrowUp: () => { if (shift) go(0, -1); else turn(0, 5); }, ArrowDown: () => { if (shift) go(0, 1); else turn(0, -5); },
       '+': () => { zoomAt(centre, 1.5); }, '=': () => { zoomAt(centre, 1.5); }, '-': () => { zoomAt(centre, 1 / 1.5); },
-      Escape: () => { onPick(null, false); },
+      Escape: () => { onPick(null, false); }, r: onTurn, R: onTurn, Delete: onRemove, Backspace: onRemove,
     };
     const action = actions[event.key];
     if (!action || event.ctrlKey || event.metaKey || event.altKey) return;

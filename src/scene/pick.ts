@@ -21,7 +21,7 @@ const WALL_SHARE = 0.4;
  * What the user means by a place on the plan. Thin things come first, because everything lies on a space.
  * `reachM` is how far beside a line still counts, and grows when the plan is shown smaller.
  */
-export const pick = (plan: FloorPlan, p: Point, reachM: number, shown: { readonly openings: boolean; readonly items: boolean }): string | null => {
+export const pick = (plan: FloorPlan, p: Point, reachM: number, shown: { readonly openings: boolean; readonly items: boolean; readonly lamps?: boolean }): string | null => {
   const nearest = (list: readonly { readonly id: string; readonly gap: number }[]) => list.filter((e) => e.gap <= reachM).sort((a, b) => a.gap - b.gap)[0]?.id;
   const thin = nearest([
     ...(shown.openings ? there(plan.openings).map((o) => ({ id: o.id, gap: gapTo(o.spanM, p) })) : []),
@@ -30,7 +30,8 @@ export const pick = (plan: FloorPlan, p: Point, reachM: number, shown: { readonl
   if (thin !== undefined) return thin;
   const column = there(plan.columns).find((c) => contains([c.outlineM], p));
   if (column) return column.id;
-  const item = shown.items ? there(plan.items).filter(({ positionM: [x, y], rotationDeg, widthM, depthM }) => {
+  const item = shown.items || shown.lamps ? there(plan.items).filter(({ category, positionM: [x, y], rotationDeg, widthM, depthM }) => {
+    if (!(category === 'lighting' ? shown.lamps ?? shown.items : shown.items)) return false;
     const [c, s] = [Math.cos((rotationDeg * Math.PI) / 180), Math.sin((rotationDeg * Math.PI) / 180)];
     const [dx, dy] = [p[0] - x, p[1] - y];
     return Math.abs(dx * c + dy * s) <= widthM / 2 && Math.abs(dy * c - dx * s) <= depthM / 2;
@@ -64,6 +65,8 @@ export const pickSeen = (plan: FloorPlan, { at: [x, y], heightM, facing, surface
       .filter((o) => o.gap <= o.width + INWARD_M).sort((a, b) => a.gap - b.gap)[0];
     if (near) return near.id;
   }
+  // Lamps hang over other things, so only what is seen of the lamp itself means the lamp.
+  if (surface === 'glow') return pick(plan, p, 0, { openings: false, items: false, lamps: true });
   // Only on the floor may one mean a line that is a little beside the pointer.
-  return pick(plan, p, heightM < INWARD_M && !facing ? reachM : INWARD_M, { openings: true, items: true });
+  return pick(plan, p, heightM < INWARD_M && !facing ? reachM : INWARD_M, { openings: true, items: true, lamps: false });
 };

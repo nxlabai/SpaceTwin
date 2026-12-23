@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FloorPlan } from '../../core/schema/index.ts';
 import type { PlanPaths } from '../../scene/plan-paths.ts';
 import type { PlanRenderer } from '../../scene/plan-renderer.ts';
+import type { Layers } from './PlanView.tsx';
 
 /** `lines`: the picture is not ready, so the line plan has to stand in. `failed`: this browser cannot draw it. */
 export type PictureState = 'lines' | 'ready' | 'failed';
@@ -22,10 +23,10 @@ const SMALL_MAP = 2_000_000;
  * Picture of a plan for all of its views, so that changing the view needs no new light. Three.js is loaded and the
  * light worked out when a picture is first wanted.
  */
-export const usePicture = (plan: FloorPlan, paths: PlanPaths, items: boolean, wanted: boolean): Picture => {
+export const usePicture = (plan: FloorPlan, paths: PlanPaths, { items, lamps }: Pick<Layers, 'items' | 'lamps'>, wanted: boolean): Picture => {
   const [made, setMade] = useState<(Engine & { readonly show: (plan: FloorPlan, paths: PlanPaths) => Promise<void> }) | null>(null);
   const [failed, setFailed] = useState(false);
-  const shown = useMemo(() => (items ? plan : { ...plan, items: [] }), [plan, items]);
+  const shown = useMemo(() => (items && lamps ? plan : { ...plan, items: plan.items.filter((i) => (i.category === 'lighting' ? lamps : items)) }), [plan, items, lamps]);
   /** Plan of the picture. While a changed one is worked out, the picture before stays. */
   const [ready, setReady] = useState<FloorPlan | null>(null);
   const [started, setStarted] = useState(wanted);

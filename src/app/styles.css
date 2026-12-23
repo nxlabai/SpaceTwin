@@ -107,6 +107,7 @@ figcaption { color: var(--muted); margin-top: 10px; }
 .plan .walls, .plan .columns { fill: #c3d0dc; pointer-events: none; }
 .plan .gaps { fill: #10253c; pointer-events: none; }
 .plan .items { fill: none; stroke: #5d7894; stroke-width: 1; pointer-events: none; }
+.plan .lamps { fill: rgb(253 224 71 / 0.16); stroke: #fde68a; stroke-width: 1; pointer-events: none; }
 .plan .door, .plan .window, .plan .shutter, .plan .boundary { pointer-events: none; }
 .door, .window, .shutter, .boundary { fill: none; stroke-width: 2; }
 .door { stroke: var(--emerald); }
@@ -125,6 +126,7 @@ figcaption { color: var(--muted); margin-top: 10px; }
 .on-picture .selected, .on-picture .selected:hover { fill: transparent; stroke: var(--accent); stroke-width: 3; }
 .plan .name { font-weight: 600; stroke: #101214; }
 .plan .way { fill: #a5f3fc; }
+.plan .thing { fill: #fde68a; }
 .view-pills { margin-top: 10px; }
 .finishes { margin-top: 10px; }
 .swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--control); }
@@ -218,6 +220,13 @@ button:disabled:hover { background: none; }
 .plan .picked { fill: rgb(45 212 191 / 0.45); stroke: var(--accent); stroke-width: 3; pointer-events: none; }
 .plan .drawn-area { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 9 5; pointer-events: none; }
 .plan .drawing { fill: rgb(45 212 191 / 0.12); stroke: var(--accent); stroke-width: 2; pointer-events: none; }
+.plan .grid { fill: none; stroke: #17304a; stroke-width: 1; pointer-events: none; }
+.plan .grip, .plan .handle { fill: transparent; cursor: move; pointer-events: all; }
+.plan .handle { cursor: grab; stroke: var(--accent); stroke-width: 2; }
+.plan .handle circle { fill: var(--bg); vector-effect: non-scaling-stroke; }
+.plan .handle .wide { fill: transparent; stroke: none; }
+.plan .handle path { pointer-events: none; }
+.plan .measure { font-weight: 600; }
 .plan .point { fill: var(--accent); pointer-events: none; }
 .plan .mark { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .plan .cross { fill: none; stroke: #fff; stroke-width: 1.5; pointer-events: none; }
