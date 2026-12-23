@@ -11,11 +11,13 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.cad.json && tsc -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "schemas": "node tools/generate-schemas.ts"
+    "schemas": "node tools/generate-schemas.ts",
+    "cad:convert": "node tools/cad/convert.ts",
+    "cad:inspect": "node tools/cad/inspect.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

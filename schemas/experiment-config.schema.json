@@ -107,6 +107,31 @@
                   "maxItems": 2
                 }
               },
+              "holesM": {
+                "type": "array",
+                "items": {
+                  "minItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              "levelId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
               "floorElevationM": {
                 "type": "number"
               },
@@ -150,7 +175,8 @@
                   "door",
                   "window",
                   "leak",
-                  "duct"
+                  "duct",
+                  "open"
                 ]
               },
               "from": {

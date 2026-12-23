@@ -1,24 +1,19 @@
 import { z } from 'zod';
+import { areaWithHolesM2 } from '../geometry.ts';
 import {
-  OUTDOOR, fraction, idSchema, labelSchema, nonNegative, positionSchema, positive, quantitySchema, semverSchema,
+  OUTDOOR, fraction, idSchema, labelSchema, nonNegative, outlineIssues, outlineSchema, positionSchema, positive, quantitySchema, semverSchema,
 } from './common.ts';
-
-const pointSchema = z.tuple([z.number(), z.number()]);
-type Point = z.infer<typeof pointSchema>;
-
-/** Shoelace formula; independent of orientation. */
-const polygonAreaM2 = (points: readonly Point[]): number =>
-  Math.abs(points.reduce((sum, [x, y], i) => {
-    const [nx, ny] = points[(i + 1) % points.length] ?? [x, y];
-    return sum + x * ny - nx * y;
-  }, 0)) / 2;
 
 const zoneSchema = z.strictObject({
   id: idSchema,
   name: labelSchema,
   /** Open string: new building types add zone types without a schema change. */
   zoneType: idSchema,
-  footprintM: z.array(pointSchema).min(3),
+  footprintM: outlineSchema,
+  /** Areas inside the footprint that belong to other rooms or shafts. */
+  holesM: z.array(outlineSchema).optional(),
+  /** Storey, for buildings with more than one. */
+  levelId: idSchema.optional(),
   floorElevationM: z.number(),
   ceilingHeightM: positive,
   /** Overrides footprint area x height, for example to subtract furniture. */
@@ -27,7 +22,7 @@ const zoneSchema = z.strictObject({
   heatCapacityJPerK: positive,
 });
 export type Zone = z.infer<typeof zoneSchema>;
-export const zoneAreaM2 = (zone: Zone): number => polygonAreaM2(zone.footprintM);
+export const zoneAreaM2 = (zone: Zone): number => areaWithHolesM2(zone.footprintM, zone.holesM);
 export const zoneVolumeM3 = (zone: Zone): number => zone.airVolumeM3 ?? zoneAreaM2(zone) * zone.ceilingHeightM;
 
 /**
@@ -41,7 +36,8 @@ const flowSchema = z.discriminatedUnion('model', [
 
 const openingSchema = z.strictObject({
   id: idSchema,
-  kind: z.enum(['door', 'window', 'leak', 'duct']),
+  /** `open` has no leaf: a passage, or the boundary between two parts of an open-plan room. */
+  kind: z.enum(['door', 'window', 'leak', 'duct', 'open']),
   from: idSchema,
   to: idSchema,
   areaM2: positive,
@@ -106,7 +102,7 @@ export const buildingSchema = z.strictObject({
     seen.add(id);
   }
   b.zones.forEach((z, i) => {
-    if (polygonAreaM2(z.footprintM) <= 0) issue('footprint has no area', ['zones', i, 'footprintM']);
+    for (const message of outlineIssues(z.footprintM, z.holesM)) issue(message, ['zones', i, 'footprintM']);
     if ((z.airVolumeM3 ?? 0) > zoneAreaM2(z) * z.ceilingHeightM * (1 + 1e-9)) {
       issue('air volume exceeds the room volume', ['zones', i, 'airVolumeM3']);
     }

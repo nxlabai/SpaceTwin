@@ -10,7 +10,14 @@ export default tseslint.config(
     // The model core must run in a worker, in Node and in tests, so it may not know the interface.
     files: ['src/core/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: ['react', 'react-dom', 'react/*', 'three', 'echarts', '**/app/**'] }],
+      'no-restricted-imports': ['error', { patterns: ['react', 'react-dom', 'react/*', 'three', 'echarts', '**/app/**', '**/cad/**'] }],
+    },
+  },
+  {
+    // Drawings are read in a worker and in Node. Only `derive` may turn a plan into a physical model later.
+    files: ['src/cad/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: ['react', 'react-dom', 'react/*', 'three', 'node:*', '**/app/**', '**/core/engine/**'] }],
     },
   },
   { files: ['tests/**'], rules: { '@typescript-eslint/no-non-null-assertion': 'off' } },
