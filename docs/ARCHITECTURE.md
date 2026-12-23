@@ -109,7 +109,7 @@ SpaceTwin/
 │  │  ├─ recognize/           벽, 개구부, 공간, 설비  현재 있음
 │  │  ├─ edits/               수정 명령, 작업 파일, 다시 불러오기 현재 있음
 │  │  └─ derive/              FloorPlan → Building    STEP 03-G
-│  ├─ scene/                  FloorPlan → SVG 도형     현재 있음 (재질, 3D는 STEP 03-D, 03-E)
+│  ├─ scene/                  FloorPlan → SVG 도형, 재질 평면도(Three.js) 현재 있음 (3D 시점은 STEP 03-E)
 │  ├─ presets/                예시 평면               현재 있음 (아파트 등은 STEP 03-F)
 │  ├─ runtime/                도면 워커, 파일 열기    현재 있음 (실행기, 저장소는 STEP 04, 06)
 │  ├─ adapters/               파일, API, MQTT         STEP 09, 10
@@ -179,7 +179,7 @@ SpaceTwin/
 | `FloorPlan`을 `Building`과 분리 | 벽 두께, 가구, 재질은 물리 계산에 필요 없고, 유량과 열용량은 도면에 없음 | 변환 함수와 두 규격을 함께 관리 |
 | 공간 인식은 격자로 찾고 CAD 선에 맞춤 | 격자는 틈에 강하고 CAD 선은 정확함. 시험 결과는 [CAD_PIPELINE.md](CAD_PIPELINE.md) 4절 | 맞출 선이 없는 변은 사용자가 확인 |
 | 2D 재질 평면도를 3D 장면에서 출력 | 2D와 3D가 항상 일치 | 벡터 SVG는 따로 생성 |
-| Three.js, ECharts는 쓰는 단계에서 추가 | 사용하지 않는 의존성을 두지 않음 | 없음 |
+| Three.js는 재질 평면도에서만 동적으로 불러옴. ECharts는 쓰는 단계에서 추가 | 첫 화면을 가볍게 유지(Three.js 약 140 kB, gzip). 불러오는 동안과 WebGL2가 없을 때는 선 평면도 | 없음 |
 
 ## 8. 확장 지점
 

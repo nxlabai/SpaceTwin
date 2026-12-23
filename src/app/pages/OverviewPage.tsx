@@ -1,5 +1,5 @@
 import { QUANTITY_UNITS } from '../../core/quantities.ts';
-import { PlanLegend, PlanView } from '../components/PlanView.tsx';
+import { PlanView } from '../components/PlanView.tsx';
 import { SpacePanel } from '../components/SpacePanel.tsx';
 import { StatusLabel } from '../components/StatusLabel.tsx';
 import { MODULES } from '../modules.ts';
@@ -22,7 +22,6 @@ export function OverviewPage({ module: m, lang, project, selected, onSelect }: P
         <figure>
           <PlanView plan={plan} label={project.name ?? t.planLabel} lang={lang} selected={selected} onSelect={onSelect} />
           {project.name === null ? <figcaption>{t.planCaption}</figcaption> : null}
-          <PlanLegend plan={plan} lang={lang} />
         </figure>
         <SpacePanel plan={plan} lang={lang} selected={selected} onSelect={onSelect} />
       </div>

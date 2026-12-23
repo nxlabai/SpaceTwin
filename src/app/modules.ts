@@ -38,7 +38,7 @@ const LIST = [
     id: 'overview', step: '02', status: 'prototype',
     name: { ko: '통합 대시보드', en: 'Overview' },
     purpose: { ko: '평면에서 공간을 고르고 그 공간의 상태를 한 화면에서 봅니다.', en: 'Pick a space on the plan and see its state on one screen.' },
-    now: [{ ko: '예시 평면에서 공간별 면적과 천장고 보기', en: 'Area and ceiling height of each space in the example plan' }],
+    now: [{ ko: '재질 평면도에서 공간별 면적, 천장고, 바닥 재질 보기', en: 'Area, ceiling height and floor of each space on a plan with materials' }],
     next: [
       { step: '04', ko: '공간별 온도, 습도, 오염물질 계산값', en: 'Calculated temperature, humidity and pollutants for each space' },
       { step: '10', ko: '센서 측정값', en: 'Sensor readings' },
@@ -54,10 +54,10 @@ const LIST = [
       { ko: 'DXF에서 벽, 문, 창, 가구, 설비, 공간을 인식', en: 'Recognise walls, doors, windows, furniture, equipment and spaces in DXF' },
       { ko: '인식 결과 검토와 수정, 되돌리기', en: 'Review and correct what was recognised, with undo' },
       { ko: '개정 도면에 수정 이어받기', en: 'Carry corrections over to a revised drawing' },
+      { ko: '재질, 가구, 그림자가 있는 2D 평면도와 공간 강조', en: '2D plan with materials, furniture and shadows, and emphasis on a space' },
       { ko: '작업을 파일로 저장하고 다시 열기', en: 'Save your work to a file and open it again' },
     ],
     next: [
-      { step: '03-D', ko: '재질이 적용된 2D 평면도', en: '2D plan with materials' },
       { step: '03-E', ko: '3D 실내 공간', en: '3D interior' },
       { step: '03-F', ko: '가구, 설비, 조명, 재질 편집', en: 'Edit furniture, equipment, lighting and materials' },
       { step: '03-G', ko: '물리 구역 변환과 가상 센서 배치', en: 'Physical zones and virtual sensors' },

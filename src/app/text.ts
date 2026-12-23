@@ -1,5 +1,6 @@
 import type { FloorPlan } from '../core/schema/index.ts';
 import type { QUANTITY_UNITS } from '../core/quantities.ts';
+import type { Finish } from '../scene/finishes.ts';
 import type { Lang } from './lang.ts';
 import type { ModuleStatus } from './modules.ts';
 
@@ -47,6 +48,13 @@ interface Text {
   readonly legend: Readonly<Record<'door' | 'window' | 'shutter' | 'boundary', string>>;
   readonly zoom: string;
   readonly name: string;
+  readonly view: string;
+  readonly picture: string;
+  readonly emphasis: string;
+  readonly noPicture: string;
+  readonly floor: string;
+  readonly finish: Readonly<Record<Finish, string>>;
+  readonly finishNote: string;
 }
 
 export const TEXT: Readonly<Record<Lang, Text>> = {
@@ -89,6 +97,16 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     legend: { door: '문', window: '창', shutter: '셔터', boundary: '벽 없이 나눈 경계' },
     zoom: '확대',
     name: '이름',
+    view: '보기',
+    picture: '재질 평면도',
+    emphasis: '선택한 공간 강조',
+    noPicture: '이 브라우저에서는 재질 평면도를 그릴 수 없어 선으로 보여 줍니다.',
+    floor: '바닥 재질',
+    finish: {
+      tile: '타일', planks: '원목 마루', 'wide-planks': '넓은 원목 마루', terrazzo: '테라조', carpet: '카펫 타일', epoxy: '에폭시', seamless: '무이음 도장', concrete: '콘크리트',
+      'dark-epoxy': '짙은 에폭시', 'small-tile': '소형 타일', vinyl: '비닐 바닥재', highlight: '계단과 승강기 표시색', bare: '용도 모름',
+    },
+    finishNote: '도면에 재질이 없어 공간 이름과 용도로 추정했습니다. 가구와 설비의 윤곽은 도면에서 읽었고 높이는 추정입니다.',
   },
   en: {
     tagline: 'A research platform for environmental digital twins: heat, moisture and pollutants in indoor spaces',
@@ -129,5 +147,15 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     legend: { door: 'Door', window: 'Window', shutter: 'Shutter', boundary: 'Boundary without a wall' },
     zoom: 'Zoom',
     name: 'Name',
+    view: 'View',
+    picture: 'Plan with materials',
+    emphasis: 'Emphasise the selected space',
+    noPicture: 'This browser cannot draw the plan with materials, so it is shown as lines.',
+    floor: 'Floor',
+    finish: {
+      tile: 'Tiles', planks: 'Wooden floor', 'wide-planks': 'Wide wooden boards', terrazzo: 'Terrazzo', carpet: 'Carpet tiles', epoxy: 'Epoxy', seamless: 'Seamless coating', concrete: 'Concrete',
+      'dark-epoxy': 'Dark epoxy', 'small-tile': 'Small tiles', vinyl: 'Vinyl', highlight: 'Colour for stairs and lifts', bare: 'Use unknown',
+    },
+    finishNote: 'The drawing names no materials. They are estimated from the name and use of each space. Outlines of furniture and equipment come from the drawing; their heights are estimates.',
   },
 };

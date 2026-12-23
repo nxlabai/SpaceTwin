@@ -62,6 +62,7 @@ describe.each(LANGS)('pages in %s', (lang) => {
       expect(panel(space?.id ?? '')).toContain(`<span class="basis ${basis}">${t.basis[basis]}</span>`);
     }
     expect(mainOf(render('spatial', lang))).toContain(t.planCaption);
+    expect(mainOf(render('overview', lang))).toMatch(new RegExp(`<dt>${t.floor}</dt><dd>[^<]+<span class="basis assumed">${t.basis.assumed}</span>`));
   });
 });
 

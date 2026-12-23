@@ -115,6 +115,19 @@ figcaption { color: var(--muted); margin-top: 10px; }
 .boundary { stroke: var(--muted); stroke-dasharray: 7 5; stroke-width: 1.5; }
 .plan text { fill: #fff; stroke: #07111f; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; font-weight: 400; pointer-events: none; }
 .plan .area { font-weight: 300; fill: #d3dee8; }
+.paper { position: relative; overflow: hidden; }
+.picture, .picture canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.paper > .picture ~ .plan { position: relative; z-index: 1; }
+/* Before the picture is complete, the lines cover it. */
+.paper > .picture ~ .plan:not(.on-picture) { background: var(--bg); }
+.on-picture .space, .on-picture .space:hover { fill: transparent; }
+.on-picture .space:hover { fill: rgb(255 255 255 / 0.12); }
+.on-picture .selected, .on-picture .selected:hover { fill: transparent; stroke: var(--accent); stroke-width: 3; }
+.plan .name { font-weight: 600; stroke: #101214; }
+.plan .way { fill: #a5f3fc; }
+.view-pills { margin-top: 10px; }
+.finishes { margin-top: 10px; }
+.swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--control); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; color: var(--muted); }
 .legend li { display: inline-flex; align-items: center; gap: 8px; }
 .legend svg { width: 28px; height: 8px; }
@@ -190,10 +203,9 @@ button:disabled:hover { background: none; }
   .lists .scroll { overflow-y: auto; scrollbar-gutter: stable; }
 }
 .lists .scroll { margin-top: 16px; }
-.paper { position: relative; overflow: hidden; }
 .editor .plan { position: relative; max-height: 72vh; cursor: grab; user-select: none; -webkit-user-select: none; outline-offset: -2px; }
 .editor .plan[data-tool]:not([data-tool='select']) { cursor: crosshair; }
-.editor canvas { position: absolute; inset: 0 0 auto; width: 100%; transform-origin: 0 0; }
+.paper > canvas { position: absolute; inset: 0 0 auto; width: 100%; transform-origin: 0 0; }
 .paper > canvas + .plan { z-index: 1; }
 .keys { margin: 8px 0 0; max-width: none; font-size: 14px; }
 /* The drawing shines through the spaces. */
@@ -206,6 +218,7 @@ button:disabled:hover { background: none; }
 .plan .mark { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .plan .cross { fill: none; stroke: #fff; stroke-width: 1.5; pointer-events: none; }
 .plan .cross.corner, .plan .cross.line, .plan .cross.straight { stroke: var(--accent); stroke-width: 2.5; }
+.tool-bar { display: flex; flex-wrap: wrap; gap: 12px 40px; }
 .view-tools { display: grid; gap: 8px 40px; }
 @media (min-width: 900px) { .view-tools { grid-template-columns: minmax(200px, 1fr) auto; align-items: end; } }
 .element { padding-top: 16px; border-top: 1px solid var(--line); }

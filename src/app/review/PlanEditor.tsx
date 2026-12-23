@@ -3,12 +3,14 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Underlay } from '../../cad/underlay.ts';
 import type { Point } from '../../core/geometry.ts';
 import type { FloorPlan } from '../../core/schema/index.ts';
-import { bandPath, linePath, ringPath, viewBoxAt } from '../../scene/plan-paths.ts';
+import { bandPath, fitBox, linePath, ringPath, viewBoxAt } from '../../scene/plan-paths.ts';
 import type { PlanPaths } from '../../scene/plan-paths.ts';
 import { pick } from '../../scene/pick.ts';
 import { planLines, snap } from '../../scene/snap.ts';
 import type { Snapped } from '../../scene/snap.ts';
-import { NAME_PX, PLAN_MARGIN_M, PlanShapes, useSize } from '../components/PlanView.tsx';
+import { PlanPicture } from '../components/PlanPicture.tsx';
+import type { PictureState } from '../components/PlanPicture.tsx';
+import { NAME_PX, PLAN_MARGIN_M, PlanShapes, frameStyle, useSize } from '../components/PlanView.tsx';
 import type { Layers } from '../components/PlanView.tsx';
 import { formatNumber } from '../lang.ts';
 import type { Lang } from '../lang.ts';
@@ -46,6 +48,8 @@ interface Props {
   readonly outline: readonly Point[] | null;
   /** Place an item of a list speaks of. */
   readonly mark: Point | null;
+  /** Rendered picture instead of lines, with `emphasis` on what is picked. Null shows lines. */
+  readonly picture: { readonly state: PictureState; readonly onState: (state: PictureState) => void; readonly emphasis: boolean } | null;
 }
 
 const REACH_PX = 9;
@@ -72,7 +76,7 @@ const shapeOf = (plan: FloorPlan, id: string): string | null => {
 };
 
 /** Plan that can be moved, picked from and drawn on, with mouse, touch or keyboard. */
-export function PlanEditor({ plan, paths, underlay, layer, label, lang, picked, onPick, layers, view, onView, tool, points, onPoints, onFinish, onCancel, outline, mark }: Props) {
+export function PlanEditor({ plan, paths, underlay, layer, label, lang, picked, onPick, layers, view, onView, tool, points, onPoints, onFinish, onCancel, outline, mark, picture }: Props) {
   const t = REVIEW_TEXT[lang];
   const [measure, { width, height }] = useSize<SVGSVGElement>();
   const svg = useRef<SVGSVGElement | null>(null);
@@ -82,7 +86,8 @@ export function PlanEditor({ plan, paths, underlay, layer, label, lang, picked, 
   }, [measure]);
   const press = useRef<{ readonly x: number; readonly y: number; readonly centre: Point; moved: boolean } | null>(null);
   const [cross, setCross] = useState<Snapped | null>(null);
-  const box = viewBoxAt(paths.bounds, PLAN_MARGIN_M, view.zoom, view.centre ?? undefined);
+  const box = fitBox(viewBoxAt(paths.bounds, PLAN_MARGIN_M, view.zoom, view.centre ?? undefined), width, height);
+  const rendered = picture?.state === 'ready';
   const metresPerPx = box.width / width;
   const centre: Point = [box.x + box.width / 2, -(box.y + box.height / 2)];
   // Lines to snap to are only needed while something is drawn.
@@ -170,15 +175,22 @@ export function PlanEditor({ plan, paths, underlay, layer, label, lang, picked, 
   return (
     <div className="editor">
       <div className="paper">
-        {underlay ? <UnderlayCanvas underlay={underlay} view={box} width={width} height={height} layer={layer} /> : null}
+        {picture && picture.state !== 'failed' ? (
+          // Without perspective while drawing, so that the edges of the walls lie where they are clicked.
+          <PlanPicture
+            plan={plan} paths={paths} box={box} width={width} height={height} projection={tool === 'select' ? 'top' : 'flat'}
+            emphasis={picture.emphasis ? picked : null} items={layers.items} onState={picture.onState}
+          />
+        ) : null}
+        {underlay && !rendered ? <UnderlayCanvas underlay={underlay} view={box} width={width} height={height} layer={layer} /> : null}
         <svg
-          ref={attach} className={underlay ? 'plan over' : 'plan'} data-tool={tool} role="application" tabIndex={0}
+          ref={attach} className={rendered ? 'plan on-picture' : underlay ? 'plan over' : 'plan'} data-tool={tool} role="application" tabIndex={0}
           aria-label={label} aria-describedby="plan-keys" viewBox={`${String(box.x)} ${String(box.y)} ${String(box.width)} ${String(box.height)}`}
-          style={{ touchAction: view.zoom > 1 || tool !== 'select' ? 'none' : 'pan-y' }}
+          style={{ ...frameStyle(paths), touchAction: view.zoom > 1 || tool !== 'select' ? 'none' : 'pan-y' }}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { press.current = null; }} onPointerLeave={() => { if (tool !== 'select') setCross(null); }}
           onDoubleClick={() => { if (tool === 'split' || tool === 'space') onFinish(); }} onKeyDown={keys} onBlur={() => { setCross(null); }}
         >
-          <PlanShapes plan={plan} paths={paths} lang={lang} selected={picked} layers={layers} size={NAME_PX * metresPerPx} />
+          <PlanShapes plan={plan} paths={paths} lang={lang} selected={picked} layers={layers} size={(rendered ? NAME_PX + 2 : NAME_PX) * metresPerPx} picture={rendered} />
           {picked.map((id) => {
             const shape = shapeOf(plan, id);
             return shape === null ? null : <path key={id} className="picked" d={shape} />;

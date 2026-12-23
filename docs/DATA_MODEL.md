@@ -1,6 +1,6 @@
 # 데이터 구조
 
-원본은 `src/core/schema/`의 Zod 정의입니다. TypeScript 타입과 `schemas/*.schema.json`은 여기서 만들어집니다(`npm run schemas`). 규격 버전은 0.3.0이며 이전 파일도 읽습니다. 다만 수정 기록(`edits`)이 있는 0.2.0 평면은 읽지 못합니다.
+원본은 `src/core/schema/`의 Zod 정의입니다. TypeScript 타입과 `schemas/*.schema.json`은 여기서 만들어집니다(`npm run schemas`). 규격 버전은 0.4.0이며 이전 파일도 읽습니다. 다만 수정 기록(`edits`)이 있는 0.2.0 평면은 읽지 못합니다.
 
 ## 1. 관계
 
@@ -134,6 +134,7 @@ type Sourced<T> =
 | `openings` | 문, 창, 셔터, 개방. 양쪽 끝점, 높이, 문턱 높이, 열림 방향 | 벽 하나와 공간 둘(한쪽은 실외 가능). 폭은 끝점 사이 거리 |
 | `virtualBoundaries` | 개방형 공간을 나누는 선 | 물리 변환에서 큰 공기 교환이 있는 개구부가 됨 |
 | `items` | 분류, 모델, 위치, 회전, 크기 | 같은 CAD 블록은 같은 `definitionId` |
+| `shapes` | `definitionId`마다 위에서 본 윤곽(`bodies`)과 그 안의 부분(`cellsM`) | 도면에 그려진 선에서 읽음. 한 번만 저장하고 배치마다 되풀이하지 않음. 높이는 없음 |
 | `sensors` | 위치, 물리량, 설치 높이 | `Building.sensors`로 그대로 전달 |
 | `edits` | 시각, 명령, 만든 요소의 ID와 위치, 지운 ID | 다시 불러올 때 같은 순서로 재적용([CAD_PIPELINE.md](CAD_PIPELINE.md) 7절) |
 
@@ -186,3 +187,9 @@ type Sourced<T> =
 | `dismiss` | 확인할 곳을 이대로 두기 |
 
 작업 파일(`*.spacetwin.json`)의 규격은 `src/cad/edits/project-file.ts`에 있습니다. 다른 시스템과 주고받는 규격이 아니므로 `schemas/`에는 넣지 않습니다.
+
+### 6.7 0.4.0에서 추가한 윤곽
+
+`shapes`는 선택 항목이므로 0.3.0 파일도 그대로 읽습니다. 윤곽이 없는 물품은 폭과 깊이로 만든 단순한 모양으로 그립니다. 좌표는 물품의 가운데가 원점이고 x축이 폭 방향입니다. 뒤집힌 블록은 되돌린 모양으로 저장하고 `items[].mirrored`로 뒤집습니다.
+
+가구와 위생기구의 추정 높이는 윤곽으로 고른 종류에서 나옵니다(`rule: "usual height: table"`). 설비는 프로필의 `itemHeightM`을 씁니다.

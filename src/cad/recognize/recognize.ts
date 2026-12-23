@@ -1,5 +1,6 @@
 import type { Point } from '../../core/geometry.ts';
 import { perimeterM } from '../../core/geometry.ts';
+import { usualHeight } from '../../core/item-model.ts';
 import { OUTDOOR, floorPlanSchema } from '../../core/schema/index.ts';
 import type { FloorPlan } from '../../core/schema/index.ts';
 import { SCHEMA_VERSION } from '../../core/version.ts';
@@ -368,7 +369,8 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
   }
 
   const items: FloorPlan['items'] = [];
-  for (const item of findItems(source)) {
+  const placedItems = findItems(source);
+  for (const item of placedItems.items) {
     const spaceId = beside([item.centre]);
     if (spaceId === null || spaceId === OUTDOOR) {
       review.push({ code: 'item-without-space', at: at(item.centre), text: item.definitionId });
@@ -377,9 +379,11 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
     items.push({
       id: `I${String(items.length + 1).padStart(5, '0')}`, status: 'auto', sourceRef: [...item.sourceRef], category: item.category, definitionId: item.definitionId, spaceId,
       positionM: [...at(item.centre), 0], rotationDeg: round(item.rotationDeg), mirrored: item.mirrored, widthM: round(item.widthM), depthM: round(item.depthM),
-      heightM: height(profile.assumed.itemHeightM[item.category], `itemHeightM.${item.category}`),
+      heightM: usualHeight(item.category, placedItems.shapes.get(item.definitionId)) ?? height(profile.assumed.itemHeightM[item.category], `itemHeightM.${item.category}`),
     });
   }
+  const placed = new Set(items.map((i) => i.definitionId));
+  const shapes = [...placedItems.shapes.values()].filter((s) => placed.has(s.definitionId));
 
   const plan = floorPlanSchema.parse({
     schemaVersion: SCHEMA_VERSION,
@@ -391,7 +395,7 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
     columns: columns.map((c, i) => ({
       id: `C${String(i + 1).padStart(4, '0')}`, status: 'auto', sourceRef: pathOf(c.shapes[0] ?? 0), outlineM: c.outline.map(at), heightM: height(profile.assumed.ceilingHeightM, 'ceilingHeightM'), deducted: true,
     })),
-    openings, virtualBoundaries, items, sensors: [], edits: [],
+    openings, virtualBoundaries, items, ...(shapes.length > 0 ? { shapes } : {}), sensors: [], edits: [],
   } satisfies FloorPlan);
 
   const boundaries = findBoundaries(source).map(({ corners, areaM2, centre }): BoundaryMatch => {

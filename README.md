@@ -12,6 +12,7 @@ A research platform for environmental digital twins. It is being built to comput
 - A DXF reader with layer and block lists (`src/cad`) and a DWG conversion command (`tools/cad`, needs a separate LibreDWG download)
 - Recognition of walls, rooms, areas, doors, windows, furniture and machines in a DXF plan (`src/cad/recognize`). Tested on synthetic plans and one real drawing
 - JSON Schema files for other systems (`schemas/`)
+- A 2D plan with materials, furniture and shadows (`src/scene`). Materials and heights are marked as estimates
 - The page frame with all 11 menus and a dashboard (Korean and English). It starts with an invented factory
 - A page that opens a DXF in the browser to review and correct what was recognised. Corrections are saved to a file and carried over to a revised drawing (`src/app/review`, `src/cad/edits`)
 

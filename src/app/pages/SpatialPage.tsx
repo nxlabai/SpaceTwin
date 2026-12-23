@@ -4,6 +4,8 @@ import { contains } from '../../core/geometry.ts';
 import type { Point } from '../../core/geometry.ts';
 import type { EditCommand, FloorPlan } from '../../core/schema/index.ts';
 import { linesBounds, planPaths } from '../../scene/plan-paths.ts';
+import { FinishLegend } from '../components/PlanPicture.tsx';
+import type { PictureState } from '../components/PlanPicture.tsx';
 import { ALL_LAYERS, PlanLegend, type Layers } from '../components/PlanView.tsx';
 import { RulerSlider } from '../components/RulerSlider.tsx';
 import { formatNumber } from '../lang.ts';
@@ -49,6 +51,8 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
   const { plan, session: { findings }, underlay } = project;
   const [layers, setLayers] = useState<Layers>(ALL_LAYERS);
   const [lines, setLines] = useState(true);
+  const [picture, setPicture] = useState<PictureState | null>(null);
+  const [emphasis, setEmphasis] = useState(false);
   const [view, setView] = useState(WHOLE);
   const [picked, setPicked] = useState<readonly string[]>([selected]);
   const [tool, setTool] = useState<Tool>('select');
@@ -118,12 +122,21 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
   return (
     <div className="workbench">
       <div className="stage">
-        <fieldset>
-          <legend>{t.tools}</legend>
-          <div className="pills">
-            {TOOLS.map((name) => <button key={name} type="button" aria-pressed={tool === name} onClick={() => { change(name); }}>{t.tool[name]}</button>)}
-          </div>
-        </fieldset>
+        <div className="tool-bar">
+          <fieldset>
+            <legend>{t.tools}</legend>
+            <div className="pills">
+              {TOOLS.map((name) => <button key={name} type="button" aria-pressed={tool === name} onClick={() => { change(name); }}>{t.tool[name]}</button>)}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>{own.view}</legend>
+            <div className="pills">
+              <button type="button" aria-pressed={picture !== null && picture !== 'failed'} disabled={picture === 'failed'} onClick={() => { setPicture(picture === null ? 'lines' : null); }}>{own.picture}</button>
+              <button type="button" aria-pressed={emphasis} disabled={picture !== 'ready'} onClick={() => { setEmphasis(!emphasis); }}>{own.emphasis}</button>
+            </div>
+          </fieldset>
+        </div>
         {tool === 'select' ? null : (
           <div className="fields drawing-fields">
             {tool === 'wall' ? metres(thickness, setThickness, t.thickness, 2) : null}
@@ -142,6 +155,7 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
           <PlanEditor
             plan={plan} paths={paths} underlay={lines ? underlay : null} layer={layer} label={project.name ?? own.planLabel} lang={lang} layers={layers} view={view} onView={setView}
             picked={picked} tool={tool} points={points} onPoints={draw} onFinish={finish} onCancel={cancel} outline={shown?.outline ?? null} mark={shown && shown.pick === undefined && !shown.outline ? shown.at : null}
+            picture={picture === null ? null : { state: picture, onState: setPicture, emphasis }}
             onPick={(id, more) => {
               setShown(null);
               const isSpace = plan.spaces.some((s) => s.id === id);
@@ -151,16 +165,17 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
             }}
           />
           {project.name === null ? <figcaption>{own.planCaption}</figcaption> : null}
-          <PlanLegend plan={plan} lang={lang} />
+          {picture === 'failed' ? <p className="keys">{own.noPicture}</p> : null}
+          {picture === 'ready' ? <FinishLegend plan={plan} lang={lang} /> : <PlanLegend plan={plan} lang={lang} />}
         </figure>
         <div className="view-tools">
           <RulerSlider label={own.zoom} value={Math.log2(view.zoom)} min={0} max={Math.log2(MAX_ZOOM)} step={0.25} shown={`${formatNumber(view.zoom, lang)}×`} onChange={(v) => { setView({ zoom: 2 ** v, centre: view.centre }); }} />
           <div className="pills" role="group" aria-label={own.layers}>
             <button type="button" onClick={() => { setView(WHOLE); }}>{t.showAll}</button>
-            {(['openings', 'items', 'names'] as const).map((key) => (
+            {(['openings', 'items', 'names'] as const).filter((key) => key !== 'openings' || picture !== 'ready').map((key) => (
               <button key={key} type="button" aria-pressed={layers[key]} onClick={() => { setLayers({ ...layers, [key]: !layers[key] }); }}>{own.layer[key]}</button>
             ))}
-            {underlay ? <button type="button" aria-pressed={lines} onClick={() => { setLines(!lines); }}>{t.drawingLines}</button> : null}
+            {underlay && picture !== 'ready' ? <button type="button" aria-pressed={lines} onClick={() => { setLines(!lines); }}>{t.drawingLines}</button> : null}
           </div>
         </div>
         <ElementPanel plan={plan} lang={lang} picked={picked} onPick={(id) => { setShown(null); choose([id]); }} onEdit={edit} />

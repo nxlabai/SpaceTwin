@@ -1,9 +1,11 @@
 import type { Point } from '../../core/geometry.ts';
+import type { ItemShape } from '../../core/schema/index.ts';
 import { sourcePath } from '../flatten.ts';
 import type { Category } from '../profile/profile.ts';
 import type { Source } from './classify.ts';
 import { BoxIndex, Groups, boxOf, convexHull } from './segments.ts';
 import type { Box } from './segments.ts';
+import { drawnBodies } from './shapes.ts';
 
 const ITEM_CATEGORIES = ['furniture', 'fixture', 'equipment', 'lighting'] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
@@ -93,9 +95,19 @@ const inside = (hull: readonly Point[], [x, y]: Point): boolean => hull.every(([
   return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= -1e-9;
 });
 
-/** Furniture, fixtures and machines: the outermost block that is one, and clusters of lines outside such blocks. */
-export const findItems = (source: Source): FoundItem[] => {
+/**
+ * Furniture, fixtures and machines: the outermost block that is one, and clusters of lines outside such blocks.
+ * Each definition comes with its shape, read where it is first placed.
+ */
+export const findItems = (source: Source): { readonly items: FoundItem[]; readonly shapes: ReadonlyMap<string, ItemShape> } => {
   const { flat } = source;
+  const shapesOfDefinitions = new Map<string, ItemShape>();
+  /** `local` turns plan points into those of the item. */
+  const readShape = (definitionId: string, points: readonly Point[], widthM: number, depthM: number, local: (p: Point) => Point) => {
+    if (shapesOfDefinitions.has(definitionId)) return;
+    const bodies = drawnBodies(points.map(local), widthM, depthM);
+    if (bodies.length > 0) shapesOfDefinitions.set(definitionId, { definitionId, widthM: Math.round(widthM * 1e6) / 1e6, depthM: Math.round(depthM * 1e6) / 1e6, bodies });
+  };
   const shapesOf: number[][] = flat.placements.map(() => []);
   const childrenOf: number[][] = flat.placements.map(() => []);
   const top: number[] = [];
@@ -121,14 +133,17 @@ export const findItems = (source: Source): FoundItem[] => {
     const [c, s] = [Math.cos(angle), Math.sin(angle)];
     if (isItem(category)) {
       // Measured along the axes of the block, so that a turned desk keeps its width.
-      const box: Box = boxOf(shapes.flatMap((i) => pairs(source, i)).map(([x, y]): Point => [x * c + y * s, -x * s + y * c]));
+      const drawn = shapes.flatMap((i) => pairs(source, i));
+      const box: Box = boxOf(drawn.map(([x, y]): Point => [x * c + y * s, -x * s + y * c]));
       const [w, d] = [box[2] - box[0], box[3] - box[1]];
       if (Math.max(w, d) <= source.profile.limitsM.itemSize) {
         for (const i of shapes) consumed.add(i);
         if (Math.min(w, d) < 0.02) return;
         const [u, v] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+        const definitionId = source.definition(p);
+        readShape(definitionId, drawn, w, d, ([x, y]) => [x * c + y * s - u, (-x * s + y * c - v) * (mirrored ? -1 : 1)]);
         items.push({
-          category, definitionId: source.definition(p), centre: [u * c - v * s, u * s + v * c], rotationDeg: (angle * 180) / Math.PI, mirrored, widthM: w, depthM: d,
+          category, definitionId, centre: [u * c - v * s, u * s + v * c], rotationDeg: (angle * 180) / Math.PI, mirrored, widthM: w, depthM: d,
           sourceRef: sourcePath(flat, placement.parent, placement.entity.handle),
         });
         return;
@@ -143,7 +158,7 @@ export const findItems = (source: Source): FoundItem[] => {
     const points = shapes.map((i) => pairs(source, i));
     const found = clusters(points).map((list) => {
       const own = list.flatMap((k) => points[k] ?? []);
-      return { first: shapes[list[0] ?? 0] ?? 0, hull: convexHull(own), start: own[0] ?? [0, 0] as const };
+      return { first: shapes[list[0] ?? 0] ?? 0, own, hull: convexHull(own), start: own[0] ?? [0, 0] as const };
     }).map((c) => ({ ...c, box: rectangle(c.hull) })).sort((a, b) => (b.box ? b.box.w * b.box.d : 0) - (a.box ? a.box.w * a.box.d : 0));
     // Details drawn inside the outline of a machine belong to it.
     const boxes = new BoxIndex(found.map((c) => boxOf(c.hull)));
@@ -152,13 +167,24 @@ export const findItems = (source: Source): FoundItem[] => {
       // Larger ones come first in the list.
       if (boxes.at(c.start).some((k) => k < i && !dropped.has(k) && inside(found[k]?.hull ?? [], c.start))) dropped.add(i);
     });
-    for (const { first, hull, box } of found.filter((_, i) => !dropped.has(i))) {
+    // What was dropped lies inside a kept one and shows there.
+    const details = new Map<number, Point[]>();
+    for (const i of dropped) {
+      const c = found[i];
+      const owner = c && boxes.at(c.start).find((k) => k < i && !dropped.has(k) && inside(found[k]?.hull ?? [], c.start));
+      if (c && owner !== undefined) details.set(owner, [...details.get(owner) ?? [], ...c.own]);
+    }
+    for (const [index, { first, own, hull, box }] of found.entries()) {
+      if (dropped.has(index)) continue;
       if (!box || hull.length < 3 || Math.min(box.w, box.d) < 0.05) continue;
       const path = sourcePath(flat, flat.shapePlacement[first] ?? -1, source.entity(first)?.handle ?? '');
+      const definitionId = `loose:${path.join('/')}`;
+      const [c, s] = [Math.cos(box.angle), Math.sin(box.angle)];
+      readShape(definitionId, [...own, ...details.get(index) ?? []], box.w, box.d, ([x, y]) => [(x - box.centre[0]) * c + (y - box.centre[1]) * s, -(x - box.centre[0]) * s + (y - box.centre[1]) * c]);
       items.push({
-        category, definitionId: `loose:${path.join('/')}`, centre: box.centre, rotationDeg: (box.angle * 180) / Math.PI, mirrored: false, widthM: box.w, depthM: box.d, sourceRef: path,
+        category, definitionId, centre: box.centre, rotationDeg: (box.angle * 180) / Math.PI, mirrored: false, widthM: box.w, depthM: box.d, sourceRef: path,
       });
     }
   }
-  return items;
+  return { items, shapes: shapesOfDefinitions };
 };

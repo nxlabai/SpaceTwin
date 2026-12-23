@@ -1,5 +1,6 @@
 import { areaWithHolesM2, contains, polygonAreaM2, sharedAreaM2 } from '../../core/geometry.ts';
 import type { Point, Region } from '../../core/geometry.ts';
+import { usualHeight } from '../../core/item-model.ts';
 import { OUTDOOR, outlineSlackM2 } from '../../core/outline.ts';
 import type { Edit, EditCommand, FloorPlan, Space } from '../../core/schema/index.ts';
 import { Groups, boxOf, distance, distanceTo, grow, lengthOf, nearestOn, segment } from '../recognize/segments.ts';
@@ -290,7 +291,11 @@ const change = (draft: Draft, command: EditCommand): void => {
     case 'classify': {
       const { definitionId, category } = command;
       if (!plan.items.some((i) => i.definitionId === definitionId && i.category !== category)) throw new EditError(plan.items.some((i) => i.definitionId === definitionId) ? 'nothing' : 'missing');
-      draft.plan = { ...plan, items: plan.items.flatMap((i) => (i.definitionId !== definitionId ? [i] : category === null ? [] : [{ ...i, category, status: 'edited' as const }])) };
+      const usual = category === null ? null : usualHeight(category, plan.shapes?.find((s) => s.definitionId === definitionId));
+      draft.plan = {
+        ...plan,
+        items: plan.items.flatMap((i) => (i.definitionId !== definitionId ? [i] : category === null ? [] : [{ ...i, category, status: 'edited' as const, ...(usual && i.heightM.basis === 'assumed' ? { heightM: usual } : {}) }])),
+      };
       return;
     }
     case 'dismiss':

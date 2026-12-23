@@ -209,7 +209,7 @@ npm run cad:recognize -- work/cad/drawing.dxf --profile work/cad/profile.json --
 
 | 파일 | 내용 |
 |---|---|
-| `floor-plan.json` | `FloorPlan` 규격 0.3.0. 수정하지 않은 요소의 상태는 `auto` |
+| `floor-plan.json` | `FloorPlan` 규격 0.4.0. 수정하지 않은 요소의 상태는 `auto` |
 | `project.spacetwin.json` | 화면에서 여는 작업 파일. 인식 결과와 수정 기록 |
 | `preview.svg` | 확인용 선 그림. 빨간 번호는 `review.csv`의 번호. 제품의 2D 평면도(03-D)가 아님 |
 | `spaces.csv` | 공간별 실번호, 실명, 면적, 천장고와 그 출처 |

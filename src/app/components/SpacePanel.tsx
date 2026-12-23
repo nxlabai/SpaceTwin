@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { areaWithHolesM2 } from '../../core/geometry.ts';
 import type { FloorPlan } from '../../core/schema/index.ts';
+import { floorLook } from '../../scene/finishes.ts';
 import { formatNumber, nameIn, type Lang } from '../lang.ts';
 import { TEXT } from '../text.ts';
 
@@ -16,6 +17,7 @@ export function SpacePanel({ plan, lang, selected, onSelect }: Props) {
   const id = useId();
   const space = plan.spaces.find((s) => s.id === selected);
   if (!space) return null;
+  const floor = floorLook(space);
   const items = plan.items.filter((i) => i.spaceId === space.id && i.status !== 'rejected').length;
   return (
     <section className="panel">
@@ -28,6 +30,7 @@ export function SpacePanel({ plan, lang, selected, onSelect }: Props) {
       <dl className="figures">
         <div className="wide"><dt>{t.area}</dt><dd className="big">{formatNumber(areaWithHolesM2(space.outlineM, space.holesM), lang)} <small>m²</small></dd></div>
         <div className="wide"><dt>{t.ceiling}</dt><dd className="big">{formatNumber(space.ceilingHeightM.value, lang)} <small>m</small> <Basis of={space.ceilingHeightM.basis} lang={lang} /></dd></div>
+        <div className="wide"><dt>{t.floor}</dt><dd>{t.finish[floor.finish]} <Basis of={floor.basis} lang={lang} /></dd></div>
         <div><dt>{t.itemsInside}</dt><dd>{t.count(items)}</dd></div>
         <div><dt>{t.recognition}</dt><dd>{t.checked[space.status]}</dd></div>
         <div><dt>{t.spaceId}</dt><dd>{space.id}</dd></div>

@@ -1323,6 +1323,86 @@
         "additionalProperties": false
       }
     },
+    "shapes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "definitionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "widthM": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "depthM": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "bodies": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "outlineM": {
+                  "minItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "cellsM": {
+                  "type": "array",
+                  "items": {
+                    "minItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                }
+              },
+              "required": [
+                "outlineM",
+                "cellsM"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "definitionId",
+          "widthM",
+          "depthM",
+          "bodies"
+        ],
+        "additionalProperties": false
+      }
+    },
     "sensors": {
       "type": "array",
       "items": {

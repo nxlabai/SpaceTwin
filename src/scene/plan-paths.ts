@@ -82,6 +82,13 @@ export interface ViewBox {
   readonly height: number;
 }
 
+/** The same part in a frame of another shape: what is missing on two sides is added. */
+export const fitBox = ({ x, y, width, height }: ViewBox, frameWidth: number, frameHeight: number): ViewBox => {
+  const scale = Math.max(width / frameWidth, height / frameHeight);
+  const [w, h] = [frameWidth * scale, frameHeight * scale];
+  return { x: x - (w - width) / 2, y: y - (h - height) / 2, width: w, height: h };
+};
+
 /** Lines looked at to find where a drawing is. */
 const SAMPLE = 20_000;
 /** Share of the lines on each side that may lie far away, such as a forgotten line at the origin. */

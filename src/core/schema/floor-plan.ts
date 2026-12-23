@@ -120,6 +120,20 @@ const itemSchema = element({
   heightM: sourced(positive),
 });
 
+/**
+ * What the items of one definition look like from above, as drawn. Coordinates start in the middle of the item, x along
+ * its width. A plan drawing says nothing about heights, so there are none here: `itemModel` estimates them.
+ */
+const itemShapeSchema = z.strictObject({
+  definitionId: z.string().min(1),
+  /** Size of the placement it was read from. Others are scaled to their own. */
+  widthM: positive,
+  depthM: positive,
+  /** Separate things drawn as one item, such as a table and its chairs, each with the areas its inner lines enclose. */
+  bodies: z.array(z.strictObject({ outlineM: outlineSchema, cellsM: z.array(outlineSchema) })).min(1),
+});
+export type ItemShape = z.infer<typeof itemShapeSchema>;
+
 const planSensorSchema = element({ spaceId: idSchema, quantities: z.array(quantitySchema).min(1), positionM: positionSchema });
 
 /** One storey as drawn: what the 2D and 3D views show and what physical zones are derived from. */
@@ -136,6 +150,8 @@ export const floorPlanSchema = z.strictObject({
   openings: z.array(planOpeningSchema),
   virtualBoundaries: z.array(virtualBoundarySchema),
   items: z.array(itemSchema),
+  /** Absent in files from before 0.4.0. Items are then drawn as plain rectangles. */
+  shapes: z.array(itemShapeSchema).optional(),
   sensors: z.array(planSensorSchema),
   /** Already contained in the elements above. */
   edits: z.array(editSchema),
@@ -154,6 +170,12 @@ export const floorPlanSchema = z.strictObject({
       seen.add(id);
     });
   }
+
+  const definitions = new Set<string>();
+  plan.shapes?.forEach(({ definitionId }, i) => {
+    if (definitions.has(definitionId)) issue(`duplicate shape: ${definitionId}`, ['shapes', i, 'definitionId']);
+    definitions.add(definitionId);
+  });
 
   const spaces = new Map(plan.spaces.map((s) => [s.id, s]));
   const walls = new Set(plan.walls.map((w) => w.id));

@@ -23,7 +23,8 @@ export class Grid {
     this.#rows = Array.from({ length: this.height }, () => []);
   }
 
-  #block(row: number, from: number, to: number): void {
+  /** Blocks the cells `from` to `to` of a row, both included. */
+  block(row: number, from: number, to: number): void {
     const [a, b] = [Math.max(0, from), Math.min(this.width - 1, to)];
     if (a <= b) this.#rows[row]?.push(a, b);
   }
@@ -38,7 +39,7 @@ export class Grid {
     for (let row = Math.max(0, Math.floor(yl)); row <= last; row += 1) {
       const from = yh === yl ? xl : xl + slope * (Math.max(row, yl) - yl);
       const to = yh === yl ? xh : xl + slope * (Math.min(row + 1, yh) - yl);
-      this.#block(row, Math.floor(Math.min(from, to)), Math.floor(Math.max(from, to)));
+      this.block(row, Math.floor(Math.min(from, to)), Math.floor(Math.max(from, to)));
     }
   }
 
@@ -52,7 +53,7 @@ export class Grid {
         const [bx, by] = corners[(i + 1) % corners.length] ?? [ax, ay];
         return (ay <= y) === (by <= y) ? [] : [ax + ((bx - ax) * (y - ay)) / (by - ay)];
       }).sort((p, q) => p - q);
-      for (let i = 0; i + 1 < xs.length; i += 2) this.#block(row, Math.ceil((xs[i] ?? 0) - 0.5), Math.floor((xs[i + 1] ?? 0) - 0.5));
+      for (let i = 0; i + 1 < xs.length; i += 2) this.block(row, Math.ceil((xs[i] ?? 0) - 0.5), Math.floor((xs[i + 1] ?? 0) - 0.5));
     }
     outline.forEach((p, i) => { this.line(p, outline[(i + 1) % outline.length] ?? p); });
   }
