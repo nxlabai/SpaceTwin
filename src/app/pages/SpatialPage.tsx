@@ -5,15 +5,17 @@ import type { Point } from '../../core/geometry.ts';
 import type { EditCommand, FloorPlan } from '../../core/schema/index.ts';
 import { linesBounds, planPaths } from '../../scene/plan-paths.ts';
 import { FinishLegend } from '../components/PlanPicture.tsx';
-import type { PictureState } from '../components/PlanPicture.tsx';
-import { ALL_LAYERS, PlanLegend, type Layers } from '../components/PlanView.tsx';
+import { ALL_LAYERS, PlanLegend, ViewPills, type Layers, type Mode } from '../components/PlanView.tsx';
 import { RulerSlider } from '../components/RulerSlider.tsx';
+import { SpaceView } from '../components/SpaceView.tsx';
+import { usePicture } from '../components/picture.ts';
+import { ISOMETRIC, MAX_ZOOM, WHOLE } from '../components/view.ts';
 import { formatNumber } from '../lang.ts';
 import { ElementPanel } from '../review/ElementPanel.tsx';
 import { FileBar } from '../review/FileBar.tsx';
 import { Lists } from '../review/Lists.tsx';
 import type { Target } from '../review/Lists.tsx';
-import { MAX_ZOOM, PlanEditor, WHOLE } from '../review/PlanEditor.tsx';
+import { PlanEditor } from '../review/PlanEditor.tsx';
 import { OPENING_KINDS, REVIEW_TEXT } from '../review/text.ts';
 import type { Tool } from '../review/text.ts';
 import { TEXT } from '../text.ts';
@@ -51,7 +53,8 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
   const { plan, session: { findings }, underlay } = project;
   const [layers, setLayers] = useState<Layers>(ALL_LAYERS);
   const [lines, setLines] = useState(true);
-  const [picture, setPicture] = useState<PictureState | null>(null);
+  const [mode, setMode] = useState<Mode>('lines');
+  const [stand, setStand] = useState(ISOMETRIC);
   const [emphasis, setEmphasis] = useState(false);
   const [view, setView] = useState(WHOLE);
   const [picked, setPicked] = useState<readonly string[]>([selected]);
@@ -66,6 +69,9 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
   // Without walls, because the rules do not know the layers yet, the drawing itself has to be seen.
   const whole = useMemo(() => (underlay && plan.walls.length === 0 && plan.spaces.length === 0 ? linesBounds(underlay.lines) : null), [underlay, plan]);
   const paths = useMemo(() => ({ ...planPaths(plan), ...(whole ? { bounds: whole } : {}) }), [plan, whole]);
+  const picture = usePicture(plan, paths, layers.items, mode !== 'lines');
+  const aside = mode === 'space' && picture.state !== 'failed';
+  const rendered = mode !== 'lines' && picture.state === 'ready';
   const review = useMemo(() => reviewOf(plan, findings.tags, findings.notes), [plan, findings]);
   const areas = useMemo(() => matchAreas(plan, findings.areas), [plan, findings]);
 
@@ -90,12 +96,28 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
     // On a phone the lists stand below the plan.
     figure.current?.scrollIntoView({ block: 'nearest' });
   };
-  const change = (next: Tool) => { setTool(next); setPoints([]); };
+  const change = (next: Tool) => {
+    setTool(next);
+    setPoints([]);
+    // Shapes are drawn on the plan, where a place is exact.
+    if (next !== 'select' && mode === 'space') setMode('picture');
+  };
+  const look = (next: Mode) => {
+    if (next === 'space') change('select');
+    setMode(next);
+  };
   const draw = (list: readonly Point[]) => {
     const [a, b] = list;
     if (tool === 'opening' && a) edit({ type: 'add-opening', kind, atM: [a[0], a[1]], widthM: width });
     else if (tool === 'wall' && a && b) edit({ type: 'add-wall', lineM: [[a[0], a[1]], [b[0], b[1]]], thicknessM: thickness });
     else setPoints(list);
+  };
+  const pickAt = (id: string | null, more: boolean) => {
+    setShown(null);
+    const isSpace = plan.spaces.some((s) => s.id === id);
+    // Only spaces can be picked together: joining and grouping are the changes that need several.
+    if (id !== null && more && isSpace) choose(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked.filter((p) => plan.spaces.some((s) => s.id === p)), id]);
+    else choose(id === null ? [] : [id]);
   };
   const drawn = points.filter((p, i) => i === 0 || Math.hypot(p[0] - (points[i - 1]?.[0] ?? 0), p[1] - (points[i - 1]?.[1] ?? 0)) > SAME_POINT_M).map(([x, y]): [number, number] => [x, y]);
   const complete = (tool === 'split' && drawn.length >= 2) || (tool === 'space' && drawn.length >= 3);
@@ -132,8 +154,7 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
           <fieldset>
             <legend>{own.view}</legend>
             <div className="pills">
-              <button type="button" aria-pressed={picture !== null && picture !== 'failed'} disabled={picture === 'failed'} onClick={() => { setPicture(picture === null ? 'lines' : null); }}>{own.picture}</button>
-              <button type="button" aria-pressed={emphasis} disabled={picture !== 'ready'} onClick={() => { setEmphasis(!emphasis); }}>{own.emphasis}</button>
+              <ViewPills lang={lang} mode={mode} onMode={look} state={picture.state} emphasis={emphasis} onEmphasis={setEmphasis} />
             </div>
           </fieldset>
         </div>
@@ -152,30 +173,30 @@ function Workbench({ lang, project, selected, onSelect }: PlanPageProps) {
           </div>
         )}
         <figure ref={figure}>
+          {aside ? (
+            <SpaceView
+              plan={plan} paths={paths} picture={picture} label={project.name ?? own.planLabel} lang={lang} picked={picked} onPick={pickAt} emphasis={emphasis} names={layers.names} view={view} onView={setView} stand={stand} onStand={setStand}
+              outline={shown?.outline ?? null} mark={shown && shown.pick === undefined && !shown.outline ? shown.at : null}
+            />
+          ) : (
           <PlanEditor
             plan={plan} paths={paths} underlay={lines ? underlay : null} layer={layer} label={project.name ?? own.planLabel} lang={lang} layers={layers} view={view} onView={setView}
             picked={picked} tool={tool} points={points} onPoints={draw} onFinish={finish} onCancel={cancel} outline={shown?.outline ?? null} mark={shown && shown.pick === undefined && !shown.outline ? shown.at : null}
-            picture={picture === null ? null : { state: picture, onState: setPicture, emphasis }}
-            onPick={(id, more) => {
-              setShown(null);
-              const isSpace = plan.spaces.some((s) => s.id === id);
-              // Only spaces can be picked together: joining and grouping are the changes that need several.
-              if (id !== null && more && isSpace) choose(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked.filter((p) => plan.spaces.some((s) => s.id === p)), id]);
-              else choose(id === null ? [] : [id]);
-            }}
+            picture={mode === 'picture' ? picture : null} emphasis={emphasis} onPick={pickAt}
           />
+          )}
           {project.name === null ? <figcaption>{own.planCaption}</figcaption> : null}
-          {picture === 'failed' ? <p className="keys">{own.noPicture}</p> : null}
-          {picture === 'ready' ? <FinishLegend plan={plan} lang={lang} /> : <PlanLegend plan={plan} lang={lang} />}
+          {picture.state === 'failed' ? <p className="keys">{own.noPicture}</p> : null}
+          {rendered ? <FinishLegend plan={plan} lang={lang} /> : <PlanLegend plan={plan} lang={lang} />}
         </figure>
         <div className="view-tools">
-          <RulerSlider label={own.zoom} value={Math.log2(view.zoom)} min={0} max={Math.log2(MAX_ZOOM)} step={0.25} shown={`${formatNumber(view.zoom, lang)}×`} onChange={(v) => { setView({ zoom: 2 ** v, centre: view.centre }); }} />
+          {aside ? null : <RulerSlider label={own.zoom} value={Math.log2(view.zoom)} min={0} max={Math.log2(MAX_ZOOM)} step={0.25} shown={`${formatNumber(view.zoom, lang)}×`} onChange={(v) => { setView({ zoom: 2 ** v, centre: view.centre }); }} />}
           <div className="pills" role="group" aria-label={own.layers}>
-            <button type="button" onClick={() => { setView(WHOLE); }}>{t.showAll}</button>
-            {(['openings', 'items', 'names'] as const).filter((key) => key !== 'openings' || picture !== 'ready').map((key) => (
+            {aside ? null : <button type="button" onClick={() => { setView(WHOLE); }}>{t.showAll}</button>}
+            {(['openings', 'items', 'names'] as const).filter((key) => key !== 'openings' || !rendered).map((key) => (
               <button key={key} type="button" aria-pressed={layers[key]} onClick={() => { setLayers({ ...layers, [key]: !layers[key] }); }}>{own.layer[key]}</button>
             ))}
-            {underlay && picture !== 'ready' ? <button type="button" aria-pressed={lines} onClick={() => { setLines(!lines); }}>{t.drawingLines}</button> : null}
+            {underlay && !rendered && !aside ? <button type="button" aria-pressed={lines} onClick={() => { setLines(!lines); }}>{t.drawingLines}</button> : null}
           </div>
         </div>
         <ElementPanel plan={plan} lang={lang} picked={picked} onPick={(id) => { setShown(null); choose([id]); }} onEdit={edit} />

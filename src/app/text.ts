@@ -52,6 +52,25 @@ interface Text {
   readonly picture: string;
   readonly emphasis: string;
   readonly noPicture: string;
+  readonly space: string;
+  /** Texts of the view from the side. */
+  readonly aside: {
+    readonly label: (name: string) => string;
+    readonly making: string;
+    readonly keys: string;
+    readonly stand: string;
+    readonly isometric: string;
+    readonly perspective: string;
+    readonly left: string;
+    readonly right: string;
+    readonly whole: string;
+    readonly spin: string;
+    readonly stop: string;
+    readonly pace: (fps: string, width: number, height: number) => string;
+    readonly tilt: string;
+    readonly cut: string;
+    readonly uncut: string;
+  };
   readonly floor: string;
   readonly finish: Readonly<Record<Finish, string>>;
   readonly finishNote: string;
@@ -100,7 +119,16 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     view: '보기',
     picture: '재질 평면도',
     emphasis: '선택한 공간 강조',
-    noPicture: '이 브라우저에서는 재질 평면도를 그릴 수 없어 선으로 보여 줍니다.',
+    noPicture: '이 브라우저에서는 재질 평면도와 3D 공간을 그릴 수 없어 선으로 보여 줍니다.',
+    space: '3D 공간',
+    aside: {
+      label: (name) => `${name}, 3D`,
+      making: '3D 공간을 만드는 중입니다.',
+      keys: '끌면 돌아가고, Shift를 누르고 끌면 움직이고, Ctrl을 누르고 휠을 돌리면 확대합니다. 공간 이름이나 물건을 누르면 선택됩니다. 터치: 한 손가락으로 돌리고 두 손가락으로 움직이거나 확대합니다. 키보드: 방향키로 돌리기, Shift와 방향키로 이동, + −로 확대, Esc로 선택 취소.',
+      stand: '시점', isometric: 'Isometric', perspective: '원근', left: '왼쪽으로 45°', right: '오른쪽으로 45°', whole: '전체 보기', spin: '한 바퀴 돌려 보기', stop: '멈추기',
+      pace: (fps, width, height) => `한 바퀴 도는 동안 1초에 평균 ${fps}장을 그렸습니다(${String(width)}×${String(height)} 픽셀).`,
+      tilt: '내려다보는 각도', cut: '벽을 자르는 높이', uncut: '2.7 m (최대)',
+    },
     floor: '바닥 재질',
     finish: {
       tile: '타일', planks: '원목 마루', 'wide-planks': '넓은 원목 마루', terrazzo: '테라조', carpet: '카펫 타일', epoxy: '에폭시', seamless: '무이음 도장', concrete: '콘크리트',
@@ -150,7 +178,16 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     view: 'View',
     picture: 'Plan with materials',
     emphasis: 'Emphasise the selected space',
-    noPicture: 'This browser cannot draw the plan with materials, so it is shown as lines.',
+    noPicture: 'This browser cannot draw the plan with materials or the 3D space, so the plan is shown as lines.',
+    space: '3D space',
+    aside: {
+      label: (name) => `${name}, 3D`,
+      making: 'Making the 3D space.',
+      keys: 'Drag to turn, hold Shift and drag to move, hold Ctrl and turn the wheel to zoom. Click the name of a space or a thing to select it. Touch: turn with one finger, move or zoom with two. Keyboard: arrows turn, Shift with arrows moves, + − zoom, Esc clears the selection.',
+      stand: 'Viewpoint', isometric: 'Isometric', perspective: 'Perspective', left: '45° left', right: '45° right', whole: 'Show all', spin: 'Turn once around', stop: 'Stop',
+      pace: (fps, width, height) => `Drew ${fps} pictures per second on average while turning (${String(width)}×${String(height)} pixels).`,
+      tilt: 'Angle from above', cut: 'Walls cut at', uncut: '2.7 m (highest)',
+    },
     floor: 'Floor',
     finish: {
       tile: 'Tiles', planks: 'Wooden floor', 'wide-planks': 'Wide wooden boards', terrazzo: 'Terrazzo', carpet: 'Carpet tiles', epoxy: 'Epoxy', seamless: 'Seamless coating', concrete: 'Concrete',

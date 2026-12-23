@@ -5,7 +5,8 @@ import type { Solid } from '../core/item-model.ts';
 import type { FloorPlan } from '../core/schema/index.ts';
 import { floorLooks } from './finishes.ts';
 import type { FloorLook } from './finishes.ts';
-import { MeshBuilder, band } from './mesh.ts';
+import { band } from './footprint.ts';
+import { MeshBuilder } from './mesh.ts';
 import type { Mesh } from './mesh.ts';
 import type { Surface } from './surfaces.ts';
 
@@ -16,6 +17,7 @@ const LEAF_M = 0.045;
 /** Longest pane of a window. The drawing's own mullions are not read yet, so this is an estimate. */
 const PANE_M = 1.5;
 const EDGE_M = 0.012;
+const OVERLAP_M = 0.002;
 const SKIRTING_M = { height: 0.1, depth: 0.012 } as const;
 const SAMPLE_M = 0.1;
 const LINING_M = 0.1;
@@ -27,9 +29,14 @@ type Opening = FloorPlan['openings'][number];
 
 export interface PlanMeshes {
   /** Floors, walls, columns, doors and window frames. */
+  /** Level floors, without what stands on them. */
+  readonly floors: Mesh;
+  /** Walls, columns, doors and frames. Each part is closed all around. */
   readonly structure: Mesh;
   readonly items: Mesh;
   readonly glass: Mesh;
+  /** Wall over doors and windows. A view from above leaves it out, so that openings show as gaps. */
+  readonly lintels: Mesh;
   readonly looks: ReadonlyMap<string, FloorLook>;
 }
 
@@ -73,9 +80,9 @@ const stretches = (line: Segment, keep: (p: Point) => boolean): (readonly [numbe
 
 /** One leaf, open at a right angle as drawings show it, or closed. */
 const leaf = (mesh: MeshBuilder, hinge: Point, end: Point, height: number) => {
-  mesh.prism([band([hinge, end], LEAF_M)], 0.01, height, 'door', 'door');
+  mesh.solid([band([hinge, end], LEAF_M)], 0.01, height, 'door', 'door');
   const grip: Segment = [mix(hinge, end, 0.86), mix(hinge, end, 0.93)];
-  if (lengthOf([hinge, end]) > 0.5) mesh.prism([band(grip, LEAF_M + 0.1)], 1, 1.03, 'handle');
+  if (lengthOf([hinge, end]) > 0.5) mesh.solid([band(grip, LEAF_M + 0.1)], 1, 1.03, 'handle');
 };
 
 const doorLeaves = (mesh: MeshBuilder, { spanM: [a, b], swing }: Opening, height: number) => {
@@ -99,20 +106,21 @@ const doorLeaves = (mesh: MeshBuilder, { spanM: [a, b], swing }: Opening, height
 const windowParts = (mesh: MeshBuilder, glass: MeshBuilder, { spanM: [a, b] }: Opening, thickness: number, sill: number, top: number) => {
   const width = lengthOf([a, b]);
   const depth = Math.min(0.09, thickness);
-  if (sill > 0) mesh.prism([band([a, b], thickness)], 0, sill, 'wall', 'sill');
-  mesh.prism([band([a, b], depth)], sill, sill + FRAME_M, 'frame').prism([band([a, b], depth)], top - FRAME_M, top, 'frame');
+  if (sill > 0) mesh.solid([band([a, b], thickness)], 0, sill, 'wall', 'sill');
+  if (sill > SKIRTING_M.height) mesh.solid([band([a, b], thickness + 2 * SKIRTING_M.depth)], 0, SKIRTING_M.height, 'skirting');
+  mesh.solid([band([a, b], depth)], sill, sill + FRAME_M, 'frame').solid([band([a, b], depth)], top - FRAME_M, top, 'frame');
   const panes = Math.max(1, Math.ceil(width / PANE_M));
   for (let i = 0; i <= panes; i += 1) {
     const half = FRAME_M / 2 / width;
     const t = Math.min(1 - half, Math.max(half, i / panes));
-    mesh.prism([band([mix(a, b, t - half), mix(a, b, t + half)], depth)], sill + FRAME_M, top - FRAME_M, 'frame');
+    mesh.solid([band([mix(a, b, t - half), mix(a, b, t + half)], depth)], sill + FRAME_M, top - FRAME_M, 'frame');
   }
-  glass.prism([band([a, b], 0.02)], sill + FRAME_M, top - FRAME_M, 'frame');
+  glass.prism([band([a, b], 0.02)], sill + FRAME_M, top - FRAME_M, 'glass');
 };
 
 /** Everything a picture of the plan shows, as triangles. Large plans have thousands of parts, so each group is one mesh. */
 export const planMeshes = (plan: FloorPlan): PlanMeshes => {
-  const [structure, items, glass] = [new MeshBuilder(), new MeshBuilder(), new MeshBuilder()];
+  const [floors, structure, items, glass, lintels] = [new MeshBuilder(), new MeshBuilder(), new MeshBuilder(), new MeshBuilder(), new MeshBuilder()];
   const looks = floorLooks(plan);
   const [spaces, walls, columns, openings] = [shown(plan.spaces), shown(plan.walls), shown(plan.columns), shown(plan.openings)];
   const floorOf = (id: string): Surface | null => { const own = looks.get(id); return own ? `floor-${own.finish}` : null; };
@@ -121,11 +129,11 @@ export const planMeshes = (plan: FloorPlan): PlanMeshes => {
   const covered = new Shapes();
 
   for (const s of spaces) {
-    structure.flat(region(s), 0, floorOf(s.id) ?? 'floor-vinyl');
+    floors.flat(region(s), 0, floorOf(s.id) ?? 'floor-vinyl');
     covered.add(region(s));
   }
   for (const c of columns) {
-    structure.prism([c.outlineM], 0, Math.min(CUT_M, c.heightM.value), 'column', 'wall-top');
+    structure.solid([c.outlineM], 0, Math.min(CUT_M, c.heightM.value), 'column', 'wall-top');
     covered.add([c.outlineM]);
   }
   const byWall = new Map<string, Opening[]>();
@@ -140,8 +148,9 @@ export const planMeshes = (plan: FloorPlan): PlanMeshes => {
     let from = 0;
     for (const gap of [...gaps, { o: null, from: 1, to: 1 }]) {
       if ((gap.from - from) * length > 0.001) {
-        const piece: Segment = [mix(...axis, from), mix(...axis, gap.from)];
-        structure.prism([band(piece, thickness)], 0, height, 'wall', 'wall-top').prism([band(piece, thickness + 2 * SKIRTING_M.depth)], 0, SKIRTING_M.height, 'skirting');
+        // Pieces reach a little into each other, or the dark inside of the wall would shine through the joint.
+        const piece: Segment = [mix(...axis, from - OVERLAP_M / length), mix(...axis, gap.from + OVERLAP_M / length)];
+        structure.solid([band(piece, thickness)], 0, height, 'wall', 'wall-top').solid([band(piece, thickness + 2 * SKIRTING_M.depth)], 0, SKIRTING_M.height, 'skirting');
       }
       from = Math.max(from, gap.to);
       if (!gap.o) continue;
@@ -149,14 +158,15 @@ export const planMeshes = (plan: FloorPlan): PlanMeshes => {
       const place = band(o.spanM, thickness);
       covered.add([band(o.spanM, thickness + 0.04)]);
       const floor = o.joins.map(floorOf).find((f) => f !== null);
-      if (o.kind !== 'window') structure.flat([place], 0, floor ?? 'floor-concrete');
+      if (o.kind !== 'window') floors.flat([place], 0, floor ?? 'floor-concrete');
       const [sill, top] = [o.sillHeightM.value, Math.min(height, o.sillHeightM.value + o.heightM.value)];
       if (o.kind === 'window') windowParts(structure, glass, o, thickness, sill, top);
+      if (o.kind !== 'open' && height - top > 0.01) lintels.solid([place], top, height, 'wall', 'wall-top');
       if (o.kind === 'open' || o.kind === 'window') continue;
       const width = lengthOf(o.spanM);
-      for (const [p, q] of [[0, FRAME_M / width], [1 - FRAME_M / width, 1]] as const) structure.prism([band([mix(...o.spanM, p), mix(...o.spanM, q)], thickness + 0.02)], 0, top, 'frame');
+      for (const [p, q] of [[0, FRAME_M / width], [1 - FRAME_M / width, 1]] as const) structure.solid([band([mix(...o.spanM, p), mix(...o.spanM, q)], thickness + 0.02)], 0, top, 'frame');
       if (o.kind === 'door') doorLeaves(structure, o, top - 0.03);
-      else structure.prism([band(o.spanM, 0.06)], 0, top, 'shutter');
+      else structure.solid([band(o.spanM, 0.06)], 0, top, 'shutter');
     }
   }
   for (const v of shown(plan.virtualBoundaries)) for (const [i, b] of v.lineM.slice(1).entries()) covered.add([band([v.lineM[i] ?? b, b], 0.12)]);
@@ -174,7 +184,7 @@ export const planMeshes = (plan: FloorPlan): PlanMeshes => {
         const beside = ([x, y]: Point, d: number): Point => [x + normal[0] * out * d, y + normal[1] * out * d];
         for (const [p, q] of stretches([a, b], (at) => !covered.has(beside(at, 0.03)))) {
           if ((q - p) * length < 0.15 && q - p < 1) continue;
-          structure.prism([band([beside(mix(a, b, p), LINING_M / 2), beside(mix(a, b, q), LINING_M / 2)], LINING_M)], 0, CUT_M, 'wall', 'wall-top');
+          structure.solid([band([beside(mix(a, b, p), LINING_M / 2), beside(mix(a, b, q), LINING_M / 2)], LINING_M)], 0, CUT_M, 'wall', 'wall-top');
         }
       }
     }
@@ -188,8 +198,9 @@ export const planMeshes = (plan: FloorPlan): PlanMeshes => {
     // Rooms nobody described stay empty: they are not what the picture is about.
     if (use === undefined || use === 'unused') continue;
     const shape = shapes.get(item.definitionId);
-    const key = `${item.category} ${shape ? item.definitionId : `${String(item.widthM)} ${String(item.depthM)}`}`;
-    const model = models.get(key) ?? itemModel(item.category, shape ?? item);
+    const store = use === 'storage';
+    const key = `${item.category} ${store ? 'store ' : ''}${shape ? item.definitionId : `${String(item.widthM)} ${String(item.depthM)}`}`;
+    const model = models.get(key) ?? itemModel(item.category, shape ?? item, store);
     models.set(key, model);
     const angle = (item.rotationDeg * Math.PI) / 180;
     const [c, s] = [Math.cos(angle), Math.sin(angle)];
@@ -197,11 +208,10 @@ export const planMeshes = (plan: FloorPlan): PlanMeshes => {
     const to = ([x, y]: Point): Point => [item.positionM[0] + x * sx * c - y * sy * s, item.positionM[1] + x * sx * s + y * sy * c];
     const rise = Math.min(CUT_M - 0.05, item.heightM.value) / model.heightM;
     const light = use === 'rest' || use === 'lobby' || use === 'exhibition';
-    const surfaceOf = ({ surface, fromM }: Solid): Surface => {
+    const surfaceOf = ({ surface }: Solid): Surface => {
       if (light && surface === 'seat') return 'seat-light';
       if (light && surface === 'seat-seam') return 'seat-light-seam';
-      // What stands on something in a store is most likely goods on a rack.
-      return use === 'storage' && fromM > 1 && surface.startsWith('metal') ? 'carton' : surface;
+      return surface;
     };
     for (const solid of model.solids) {
       const surface = surfaceOf(solid);
@@ -222,9 +232,9 @@ export const planMeshes = (plan: FloorPlan): PlanMeshes => {
         const line: Segment = [a, zone.outline[(i + 1) % 4] ?? a];
         const free = (p: Point) => own.every((o) => o === zone || !contains([o.outline], p))
           && ([[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]] as const).every(([dx, dy]) => contains(region(s), [p[0] + dx, p[1] + dy]));
-        for (const [p, q] of stretches(line, free)) structure.flat([band([mix(...line, p), mix(...line, q)], SAFETY_M.width)], 0.004, 'safety');
+        for (const [p, q] of stretches(line, free)) floors.flat([band([mix(...line, p), mix(...line, q)], SAFETY_M.width)], 0.004, 'safety');
       }
     }
   }
-  return { structure: structure.build(), items: items.build(), glass: glass.build(), looks };
+  return { floors: floors.build(), structure: structure.build(), items: items.build(), glass: glass.build(), lintels: lintels.build(), looks };
 };

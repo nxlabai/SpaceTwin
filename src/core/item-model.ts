@@ -8,7 +8,7 @@ export type ItemKind = 'seat' | 'sofa' | 'table' | 'cabinet' | 'panel' | 'displa
 /** What a part is made of. A `seam` lies a little lower and darker between the parts above it. */
 export type Surface =
   | 'seat' | 'seat-seam' | 'sofa' | 'sofa-seam' | 'wood' | 'wood-seam' | 'leg' | 'device' | 'cabinet' | 'cabinet-seam' | 'pot' | 'leaf' | 'leaf-light'
-  | 'ceramic' | 'ceramic-seam' | 'bowl' | 'metal' | 'metal-mid' | 'metal-dark' | 'belt';
+  | 'ceramic' | 'ceramic-seam' | 'bowl' | 'metal' | 'metal-mid' | 'metal-dark' | 'belt' | 'carton';
 /** Upright part of an item between two heights. */
 export interface Solid {
   readonly surface: Surface;
@@ -29,6 +29,8 @@ const HEIGHT_M: Readonly<Record<ItemKind, number>> = {
   seat: 0.8, sofa: 0.75, table: 0.73, cabinet: 1.2, panel: 1.8, display: 0.9, plant: 1.1, toilet: 0.75, counter: 0.85, machine: 2, conveyor: 0.95, lamp: 0.1,
 };
 const SEAM_M = 0.015;
+/** Cabinets and machines stand back a little at the floor. */
+const PLINTH_M = { height: 0.07, depth: 0.03 } as const;
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
 
 interface Size {
@@ -45,6 +47,12 @@ const sizeOf = (outline: readonly Point[]): Size => {
   return { centre: [(x0 + x1) / 2, (y0 + y1) / 2], w: x1 - x0, d: y1 - y0, min: Math.min(x1 - x0, y1 - y0), max: Math.max(x1 - x0, y1 - y0), areaM2: polygonAreaM2(outline) };
 };
 const rectangle = ([x, y]: Point, w: number, d: number): Point[] => CORNERS.map(([sx, sy]): Point => [x + (sx * w) / 2, y + (sy * d) / 2]);
+/** The same outline, smaller by about `by` on each side. */
+const shrunk = (outline: readonly Point[], by: number): Point[] => {
+  const { centre: [cx, cy], w, d } = sizeOf(outline);
+  const [kx, ky] = [Math.max(0.2, 1 - (2 * by) / w), Math.max(0.2, 1 - (2 * by) / d)];
+  return outline.map(([x, y]): Point => [cx + (x - cx) * kx, cy + (y - cy) * ky]);
+};
 /** An outline inside another one: a detail on top of it, not a part beside it. */
 const within = (inner: readonly Point[], outer: readonly Point[]): boolean => contains([outer], sizeOf(inner).centre) && polygonAreaM2(inner) < polygonAreaM2(outer);
 /** 1 for a circle, small for a star. */
@@ -75,8 +83,8 @@ const kindOf = (category: Item['category'], { outlineM, cellsM }: Body, central:
   return min <= 0.55 && !central ? 'cabinet' : 'table';
 };
 
-/** Raised cells over a lower base in the colour of the gaps between them. */
-const layered = (body: Body, surface: Surface, seam: Surface, topOf: (cell: Size, main: Size) => number): Solid[] => {
+/** Cells with gaps between them. The gaps are filled with a darker body that ends a little lower. `foot` is what stands on the floor. */
+const layered = (body: Body, surface: Surface, seam: Surface, topOf: (cell: Size, main: Size) => number, foot = seam): Solid[] => {
   const cells = body.cellsM.length > 0 ? body.cellsM : [body.outlineM];
   const sizes = cells.map(sizeOf);
   const [main] = sizes;
@@ -84,15 +92,32 @@ const layered = (body: Body, surface: Surface, seam: Surface, topOf: (cell: Size
   const tops = sizes.map((s) => topOf(s, main));
   const base = Math.min(...tops) - SEAM_M;
   return [
-    { surface: seam, outline: body.outlineM, fromM: 0, toM: base },
-    ...cells.map((outline, i): Solid => ({ surface, outline, fromM: base, toM: tops[i] ?? base })),
+    { surface: foot, outline: shrunk(body.outlineM, PLINTH_M.depth), fromM: 0, toM: base - SEAM_M },
+    ...(body.cellsM.length > 0 ? [{ surface: seam, outline: body.outlineM, fromM: base - SEAM_M, toM: base }] : []),
+    ...cells.map((outline, i): Solid => ({ surface, outline, fromM: PLINTH_M.height, toM: tops[i] ?? base })),
   ];
 };
 
+/** Four legs under the corners of a seat or a top, or one foot in the middle. */
+const legs = ({ centre: [x, y], w, d, min }: Size, topM: number, thick: number, single: boolean): Solid[] => {
+  const leg = (outline: Point[], toM: number): Solid => ({ surface: 'leg', outline, fromM: 0, toM });
+  if (!single) return CORNERS.map(([sx, sy]) => leg(rectangle([x + sx * (w / 2 - thick), y + sy * (d / 2 - thick)], thick, thick), topM));
+  return [leg(rectangle([x, y], thick * 1.6, thick * 1.6), topM), leg(rectangle([x, y], min * 0.8, thick), thick), leg(rectangle([x, y], thick, min * 0.8), thick)];
+};
+
 const seat = (body: Body): Solid[] => {
-  const { min } = sizeOf(body.outlineM);
-  // Narrow strips beside the seat are its back and arms.
-  return layered(body, 'seat', 'seat-seam', (c, main) => (c !== main && c.min <= 0.4 * min ? HEIGHT_M.seat : 0.45));
+  const size = sizeOf(body.outlineM);
+  const cells = body.cellsM.length > 0 ? body.cellsM : [body.outlineM];
+  const [main] = cells.map(sizeOf);
+  if (!main) return [];
+  const [top, under] = [0.45, 0.37];
+  const foot = roundness(body.outlineM) > 0.85 || cells.length >= 3;
+  return [
+    ...legs(foot ? main : size, under, 0.035, foot),
+    ...(body.cellsM.length > 0 ? [{ surface: 'seat-seam' as const, outline: body.outlineM, fromM: under, toM: top - SEAM_M }] : []),
+    // Narrow strips beside the seat are its back and arms.
+    ...cells.map((outline, i): Solid => ({ surface: 'seat', outline, fromM: under + 0.01, toM: i > 0 && sizeOf(outline).min <= 0.4 * size.min ? HEIGHT_M.seat : top })),
+  ];
 };
 
 const table = (body: Body): Solid[] => {
@@ -106,12 +131,18 @@ const table = (body: Body): Solid[] => {
   const topSize = atTable ? main.size : size;
   const solids: Solid[] = [{ surface: 'wood', outline: top, fromM: HEIGHT_M.table - 0.035, toM: HEIGHT_M.table }];
   if (topSize.areaM2 > 0.85 * topSize.w * topSize.d) {
-    for (const [sx, sy] of CORNERS) solids.push({ surface: 'leg', outline: rectangle([topSize.centre[0] + sx * (topSize.w / 2 - 0.06), topSize.centre[1] + sy * (topSize.d / 2 - 0.06)], 0.05, 0.05), fromM: 0, toM: HEIGHT_M.table - 0.035 });
+    solids.push(...legs(topSize, HEIGHT_M.table - 0.035, 0.05, false));
   } else if (roundness(top) < 0.8) solids.push({ surface: 'wood-seam', outline: top, fromM: 0, toM: HEIGHT_M.table - 0.035 });
-  else solids.push({ surface: 'leg', outline: rectangle(topSize.centre, topSize.min * 0.3, topSize.min * 0.3), fromM: 0, toM: HEIGHT_M.table - 0.035 });
+  else solids.push(...legs(topSize, HEIGHT_M.table - 0.035, 0.05, true));
   if (atTable) return [...solids, ...chairs.flatMap((c) => seat({ outlineM: body.cellsM[cells.indexOf(c)] ?? [], cellsM: [] }))];
   // Small things drawn on the top, such as a monitor.
-  for (const c of cells) if (c !== main && c.size.areaM2 < 0.2 * size.areaM2) solids.push({ surface: 'device', outline: c.outline, fromM: HEIGHT_M.table, toM: HEIGHT_M.table + 0.04 });
+  for (const c of cells) {
+    if (c === main || c.size.areaM2 >= 0.2 * size.areaM2) continue;
+    // Screens are drawn from above as thin strips, keyboards are less narrow.
+    const screen = c.size.min <= 0.14 && c.size.max >= 0.3 && c.size.max >= 4 * c.size.min;
+    if (screen) solids.push({ surface: 'device', outline: shrunk(c.outline, c.size.max * 0.4), fromM: HEIGHT_M.table, toM: HEIGHT_M.table + 0.1 });
+    solids.push({ surface: 'device', outline: c.outline, fromM: HEIGHT_M.table + (screen ? 0.1 : 0), toM: HEIGHT_M.table + (screen ? 0.42 : 0.04) });
+  }
   return solids;
 };
 
@@ -139,7 +170,8 @@ const counter = (body: Body): Solid[] => {
   const top = HEIGHT_M.counter;
   const [main, ...others] = body.cellsM.map((outline) => ({ outline, size: sizeOf(outline) }));
   return [
-    { surface: 'ceramic', outline: body.outlineM, fromM: 0, toM: top - 0.01 },
+    { surface: 'cabinet', outline: shrunk(body.outlineM, PLINTH_M.depth), fromM: 0, toM: top - 0.13 },
+    { surface: 'ceramic', outline: body.outlineM, fromM: top - 0.13, toM: top - 0.01 },
     ...others.filter((c) => main && c.size.areaM2 < 0.5 * main.size.areaM2 && c.size.min > 0.2).map((c): Solid => ({ surface: 'bowl', outline: c.outline, fromM: top - 0.01, toM: top })),
   ];
 };
@@ -162,6 +194,23 @@ const machine = ({ outlineM, cellsM }: Body): Solid[] => {
   ];
 };
 
+/** Rack of a store. Goods drawn on its top most likely stand on the levels below as well. */
+const rack = ({ outlineM, cellsM }: Body): Solid[] => {
+  const top = 0.82 * HEIGHT_M.machine;
+  const { centre: [x, y], w, d } = sizeOf(outlineM);
+  const goods = cellsM.filter((c) => cellsM.some((o) => o !== c && within(c, o)) || polygonAreaM2(c) < 0.6 * polygonAreaM2(outlineM));
+  const levels = [0.14, 0.14 + (top - 0.14) / 2, top];
+  const [along, bays] = [w >= d, Math.max(1, Math.round(Math.max(w, d) / 2.7))];
+  const posts = Array.from({ length: bays + 1 }, (_, i) => i / bays - 0.5).flatMap((t) => [-1, 1].map((side): Solid => ({
+    surface: 'metal-dark', fromM: 0, toM: top,
+    outline: rectangle(along ? [x + t * (w - 0.1), y + side * (d / 2 - 0.05)] : [x + side * (w / 2 - 0.05), y + t * (d - 0.1)], 0.09, 0.09),
+  })));
+  return [...posts, ...levels.flatMap((level, i): Solid[] => [
+    { surface: 'metal', outline: outlineM, fromM: level - 0.08, toM: level },
+    ...goods.map((outline): Solid => ({ surface: 'carton', outline, fromM: level, toM: i === 2 ? HEIGHT_M.machine : level + (top - 0.14) * 0.38 })),
+  ])];
+};
+
 const display = ({ outlineM, cellsM }: Body): Solid[] => [
   { surface: 'cabinet', outline: outlineM, fromM: 0, toM: 0.45 },
   { surface: 'metal-mid', outline: cellsM[1] ?? outlineM, fromM: 0.45, toM: HEIGHT_M.display },
@@ -172,14 +221,20 @@ const conveyor = (body: Body): Solid[] => {
   const top = HEIGHT_M.conveyor;
   const rail = Math.min(0.12, Math.min(w, d) * 0.12);
   const along = w >= d;
+  const under = top - 0.25;
+  const pairs = Math.max(1, Math.round(Math.max(w, d) / 1.8));
+  const feet = Array.from({ length: pairs + 1 }, (_, i) => i / pairs - 0.5).flatMap((t) => [-1, 1].map((sign): Solid => ({
+    surface: 'metal-dark', fromM: 0, toM: under,
+    outline: rectangle(along ? [centre[0] + t * (w - 0.3), centre[1] + sign * (d / 2 - 0.08)] : [centre[0] + sign * (w / 2 - 0.08), centre[1] + t * (d - 0.3)], 0.08, 0.08),
+  })));
   const side = (sign: 1 | -1): Solid => ({
-    surface: 'metal', fromM: 0, toM: top,
+    surface: 'metal', fromM: under, toM: top,
     outline: along ? rectangle([centre[0], centre[1] + sign * (d / 2 - rail / 2)], w, rail) : rectangle([centre[0] + sign * (w / 2 - rail / 2), centre[1]], rail, d),
   });
   const inner = along ? rectangle(centre, w, d - 2 * rail) : rectangle(centre, w - 2 * rail, d);
   const [main] = body.cellsM.map(sizeOf);
   const stations = body.cellsM.slice(1).filter((c) => main && sizeOf(c).areaM2 >= 0.02 * main.areaM2);
-  return [side(1), side(-1), { surface: 'belt', outline: inner, fromM: 0, toM: top - 0.08 }, ...stations.map((outline): Solid => ({ surface: 'metal', outline, fromM: top - 0.08, toM: top }))];
+  return [...feet, side(1), side(-1), { surface: 'belt', outline: inner, fromM: under + 0.02, toM: top - 0.08 }, ...stations.map((outline): Solid => ({ surface: 'metal', outline, fromM: top - 0.08, toM: top }))];
 };
 
 const solidsOf = (kind: ItemKind, body: Body): Solid[] => {
@@ -192,7 +247,7 @@ const solidsOf = (kind: ItemKind, body: Body): Solid[] => {
     case 'display': return display(body);
     case 'plant': return plant(body);
     // The tank stands behind the bowl.
-    case 'toilet': return layered(body, 'ceramic', 'ceramic-seam', (c, main) => (c !== main && c.max > 1.8 * c.min && c.areaM2 < 0.6 * main.areaM2 ? HEIGHT_M.toilet : 0.42));
+    case 'toilet': return layered(body, 'ceramic', 'ceramic-seam', (c, main) => (c !== main && c.max > 1.8 * c.min && c.areaM2 < 0.6 * main.areaM2 ? HEIGHT_M.toilet : 0.42), 'ceramic');
     case 'counter': return counter(body);
     case 'machine': return machine(body);
     case 'conveyor': return conveyor(body);
@@ -203,17 +258,19 @@ const solidsOf = (kind: ItemKind, body: Body): Solid[] => {
 
 /**
  * What an item probably is, from its category and its size, and a simple solid for it. The outline comes from the
- * drawing; the kind and all heights are estimates.
+ * drawing; the kind and all heights are estimates. Machines that hold smaller parts are racks in a `store`.
  */
-export const itemModel = (category: Item['category'], shape: Pick<ItemShape, 'widthM' | 'depthM'> & { readonly bodies?: ItemShape['bodies'] }): ItemModel => {
+export const itemModel = (category: Item['category'], shape: Pick<ItemShape, 'widthM' | 'depthM'> & { readonly bodies?: ItemShape['bodies'] }, store = false): ItemModel => {
   const bodies = shape.bodies ?? [{ outlineM: rectangle([0, 0], shape.widthM, shape.depthM).map(([x, y]): [number, number] => [x, y]), cellsM: [] }];
   const areas = bodies.map((b) => polygonAreaM2(b.outlineM));
   const largest = areas.indexOf(Math.max(...areas));
   const central = bodies.length >= 3 && areas.every((a, i) => i === largest || a <= 0.55 * (areas[largest] ?? 0));
   const kinds = bodies.map((b, i) => kindOf(category, b, central && i === largest));
-  const solids = bodies.flatMap((b, i) => solidsOf(kinds[i] ?? 'machine', b));
+  const solids = bodies.flatMap((b, i) => (store && kinds[i] === 'machine' && b.cellsM.length > 1 ? rack(b) : solidsOf(kinds[i] ?? 'machine', b)));
   const kind = kinds[largest] ?? 'machine';
-  return { kind, heightM: solids.length > 0 ? Math.max(...solids.map((s) => s.toM)) : HEIGHT_M[kind], solids };
+  // What stands on a desk does not make the desk higher.
+  const tops = solids.filter((s) => s.surface !== 'device').map((s) => s.toM);
+  return { kind, heightM: tops.length > 0 ? Math.max(...tops) : HEIGHT_M[kind], solids };
 };
 
 /** Estimated height by the kind of an item, or null for machines and lamps: the rules for a drawing know those better. */

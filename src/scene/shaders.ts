@@ -33,7 +33,8 @@ void main() {
 }`;
 
 /**
- * Light that reaches each place from one direction of the sky: red for the evenly bright sky, green for the sun.
+ * Light that reaches each place from one direction of the sky: red for the evenly bright sky, green for the sun. Blue and
+ * alpha tell for upright faces in what height above the place the sun shines fully, and up to what height not at all.
  * Directions are added up, so the result has to be divided by their number.
  */
 export const LIGHT_FRAGMENT = /* glsl */ `
@@ -56,23 +57,143 @@ void main() {
   vec2 here = gl_FragCoord.xy;
   float own = texelFetch(heights, ivec2(here), 0).r + 0.004;
   float slope = 0.0;
+  vec2 dark = vec2(0.0);
+  // Neighbours take different steps, in a pattern that repeats every 4 texels and that SMOOTH_FRAGMENT averages away.
+  const int ORDER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  ivec2 cell = ivec2(here) & 3;
+  float own4 = fract(shift + (float(ORDER[cell.y * 4 + cell.x]) + 0.5) / 16.0);
   for (int i = 0; i < 9; i++) {
-    float d = 1.0 + (float(i) + shift) * 1.7;
-    slope = max(slope, (at(heights, here + direction * d, 1.0) - own) / (d * texel));
+    float d = 1.0 + (float(i) + own4) * 1.7;
+    float h = at(heights, here + direction * d, 1.0);
+    slope = max(slope, (h - own) / (d * texel));
+    dark = max(dark, h - sunSlope * d * texel);
   }
   for (int i = 0; i < 16; i++) {
-    float d = 16.0 + (float(i) + shift) * 4.5;
-    slope = max(slope, (at(heights4, here + direction * d, 4.0) - own) / (d * texel));
+    float d = 16.0 + (float(i) + own4) * 4.5;
+    float h = at(heights4, here + direction * d, 4.0);
+    slope = max(slope, (h - own) / (d * texel));
+    dark = max(dark, h - sunSlope * d * texel);
   }
   for (int i = 0; i < 11; i++) {
-    float d = 88.0 + (float(i) + shift) * 18.0;
-    slope = max(slope, (at(heights16, here + direction * d, 16.0) - own) / (d * texel));
+    float d = 88.0 + (float(i) + own4) * 18.0;
+    float h = at(heights16, here + direction * d, 16.0);
+    slope = max(slope, (h - own) / (d * texel));
+    dark = max(dark, h - sunSlope * d * texel);
   }
   // Share of an evenly bright sky above the horizon, for a level surface: the square of the horizon's cosine.
   float sky = 1.0 / (1.0 + slope * slope);
   float sun = 1.0 - smoothstep(sunSlope.x, sunSlope.y, slope);
-  result = vec4(sky * weight.x, sun * weight.y, 0.0, 1.0);
+  result = vec4(sky * weight.x, vec3(sun, dark) * weight.y);
 }`;
+
+/** Mean light of the 4 by 4 texels around each one, without those that belong to something higher or lower. */
+export const SMOOTH_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform highp sampler2D heights;
+uniform highp sampler2D light;
+out vec4 result;
+void main() {
+  ivec2 here = ivec2(gl_FragCoord.xy), last = textureSize(heights, 0) - 1;
+  float own = texelFetch(heights, here, 0).r;
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+    ivec2 at = clamp(here + ivec2(x, y), ivec2(0), last);
+    float share = (abs(x) == 2 ? 0.5 : 1.0) * (abs(y) == 2 ? 0.5 : 1.0);
+    if (abs(texelFetch(heights, at, 0).r - own) > 0.03) continue;
+    sum += texelFetch(light, at, 0) * share;
+    total += share;
+  }
+  result = sum / total;
+}`;
+
+/** Walls are cut at a height. In front of what one looks at the cut slopes down, so that the walls there hide less. */
+const CUT_AT = /* glsl */ `
+uniform vec2 cut;         // height at which walls are cut, and lower height for those in front
+uniform vec4 front;       // direction towards the viewer, distance along it where the slope begins, its length (0: no slope)
+float cutAt(vec2 p) {
+  return front.w > 0.0 ? mix(cut.x, cut.y, clamp((dot(p, front.xy) - front.z) / front.w, 0.0, 1.0)) : cut.x;
+}
+`;
+
+/**
+ * Counts for each pixel in how many solids its line of sight is where it crosses the cut: one more for every face it
+ * leaves through, one less for every face it enters through. Exact for parts that overlap, as walls do at their joints.
+ */
+export const COUNT_VERTEX = /* glsl */ `
+in vec3 position;
+uniform mat4 view;
+out vec2 place;
+centroid out float tall;
+void main() {
+  place = position.xy;
+  tall = position.z;
+  gl_Position = view * vec4(position, 1.0);
+}`;
+export const COUNT_FRAGMENT = /* glsl */ `
+precision highp float;
+in vec2 place;
+centroid in float tall;
+out vec4 result;
+${CUT_AT}
+void main() {
+  if (tall > cutAt(place) - 0.002) discard;
+  result = vec4(0.0);
+}`;
+/** The surface of the cut, drawn where the count is not zero. */
+export const CAP_FRAGMENT = /* glsl */ `
+precision highp float;
+in vec2 place;
+uniform sampler2D mask;
+uniform vec4 area;
+uniform float dim;
+uniform vec3 shade;       // as shown on the screen
+out vec4 result;
+void main() { result = vec4(shade * mix(dim, 1.0, texture(mask, (place - area.xy) / area.zw).r), 1.0); }`;
+
+/** Writes what lies under the pointer: x, y, z, and 100 times the number of its surface plus 1, or 10 and the direction it faces if it is upright. */
+export const PLACE_VERTEX = /* glsl */ `
+in vec3 position;
+in vec3 normal;
+in float surface;
+uniform mat4 view;
+out vec3 place;
+out vec3 facing;
+flat out float kind;
+void main() {
+  place = position;
+  facing = normal;
+  kind = surface;
+  gl_Position = view * vec4(position, 1.0);
+}`;
+export const PLACE_FRAGMENT = /* glsl */ `
+precision highp float;
+in vec3 place;
+in vec3 facing;
+flat in float kind;
+out vec4 result;
+#ifdef CUT
+${CUT_AT}
+#endif
+void main() {
+#ifdef CUT
+  if (place.z > cutAt(place.xy) - 0.002) discard;
+#endif
+  result = vec4(place, 100.0 * floor(kind + 0.5) + (abs(facing.z) > 0.5 ? 1.0 : 10.0 + atan(facing.y, facing.x)));
+}`;
+
+/** Line of the same width on the screen, near the middle of the picture. */
+export const LINE_VERTEX = /* glsl */ `
+in vec3 position;
+in vec2 aside;
+uniform mat4 view;
+uniform float halfWidth;
+void main() { gl_Position = view * vec4(position.xy + aside * halfWidth, position.z, 1.0); }`;
+export const LINE_FRAGMENT = /* glsl */ `
+precision mediump float;
+uniform vec4 shade;
+out vec4 result;
+void main() { result = vec4(shade.rgb * shade.a, shade.a); }`;
 
 export const PLAN_VERTEX = /* glsl */ `
 in vec3 position;
@@ -81,11 +202,13 @@ in float surface;
 uniform mat4 view;
 uniform highp sampler2D looks;
 out vec3 place;
+centroid out float tall;  // height, also right where a pixel is only partly covered
 out vec3 facing;
 flat out vec4 colour;     // linear colour, roughness
 flat out vec2 pattern;    // kind, size
 void main() {
   place = position;
+  tall = position.z;
   facing = normal;
   int i = int(surface + 0.5);
   colour = texelFetch(looks, ivec2(i, 0), 0);
@@ -96,6 +219,7 @@ void main() {
 export const PLAN_FRAGMENT = /* glsl */ `
 precision highp float;
 in vec3 place;
+centroid in float tall;
 in vec3 facing;
 flat in vec4 colour;
 flat in vec2 pattern;
@@ -104,10 +228,14 @@ uniform highp sampler2D light;
 uniform sampler2D mask;
 uniform vec4 area;
 uniform float passes;
+uniform highp sampler2D heights4;
 uniform float dim;        // brightness of what is not emphasised
-uniform vec3 eye;         // where the picture is taken from
+uniform vec4 eye;         // where the picture is taken from, or with w = 0 the direction to there
 uniform vec3 sun;
 uniform float alpha;
+uniform float aside;      // 1 when seen from the side
+#ifdef CUT
+${CUT_AT}#endif
 out vec4 result;
 
 float hash(vec2 p) {
@@ -171,7 +299,33 @@ vec3 patterned(vec3 base, vec2 p, float kind, float size) {
     float grain = noise(vec2(q.x * 2.0, q.y * 40.0)) - 0.5;
     return base * (1.0 + grain * 0.14 * visible(w.y * 40.0) + (noise(q * 1.3) - 0.5) * 0.06);
   }
-  return base * (0.8 + 0.4 * noise(q)); // leaf
+  if (kind < 7.5) return base * (0.8 + 0.4 * noise(q)); // leaf
+  return base * (1.0 + (noise(q * 3.0) - 0.5) * 0.06); // panels
+}
+
+/** Joints between the sheets that a machine is covered with, or between the slats of a roller door. */
+float seams(vec2 p, vec2 size) {
+  vec2 q = p / size + vec2(0.5, 0.0);
+  vec2 w = fwidth(q);
+  return 1.0 - 0.3 * max(lines(q.x, 0.01 / size.x, w.x), lines(q.y, 0.01 / size.y, w.y));
+}
+
+/** Share of the sun that reaches an upright face, from the heights of the shadows on the floor just in front of it. */
+float sunOn(vec3 p, vec2 n) {
+  vec2 size = vec2(textureSize(light, 0));
+  vec2 t = (p.xy - area.xy) / area.zw * size + n * 1.5 - 0.5;
+  ivec2 base = ivec2(floor(t));
+  vec2 f = fract(t), sum = vec2(0.0);
+  float total = 0.0;
+  for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+    ivec2 at = clamp(base + ivec2(x, y), ivec2(0), ivec2(size) - 1);
+    // Inside a wall beside it, everything is dark.
+    float share = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y) * (texelFetch(heights, at, 0).r > p.z + 0.05 ? 0.002 : 1.0) + 1e-5;
+    sum += texelFetch(light, at, 0).ba * share;
+    total += share;
+  }
+  vec2 dark = sum / (total * passes);
+  return smoothstep(dark.y, max(dark.x, dark.y + 0.05), p.z);
 }
 
 /** Light on the surface at a height. Texels that belong to something higher or lower do not count. */
@@ -195,38 +349,119 @@ vec2 lightAt(vec2 p, float z, out float over) {
   return sum / (total * passes);
 }
 
+/**
+ * What a smooth floor mirrors, seen from the side: colour, and how much of it. The ray runs over the heights, so what it
+ * meets is known only by its height: walls are white, everything lower is grey.
+ */
+vec4 mirrored(vec3 p, vec3 toEye, float rough) {
+  vec3 way = vec3(-toEye.xy, toEye.z);
+  float reach = 2.6 / max(way.z, 0.05), before = 0.0;
+  for (int i = 0; i < 14; i++) {
+    float d = reach * (float(i) + 0.6) / 14.0;
+    vec3 q = p + way * d;
+    if (texture(heights4, (q.xy - area.xy) / area.zw).r > q.z + 0.02) {
+      float near = before, far = d;
+      for (int k = 0; k < 4; k++) {
+        float middle = (near + far) * 0.5;
+        vec3 m = p + way * middle;
+        if (texture(heights4, (m.xy - area.xy) / area.zw).r > m.z + 0.02) far = middle; else near = middle;
+      }
+      vec3 hit = p + way * far;
+      float h = texture(heights4, (hit.xy - area.xy) / area.zw).r;
+      return vec4(mix(vec3(0.35), vec3(0.9), smoothstep(1.2, 2.0, h)), exp(-far * rough * 1.6));
+    }
+    before = d;
+  }
+  return vec4(vec3(0.0), 0.0);
+}
+
+/** Light on the floor under something, such as a table: what comes in from the sides. */
+vec2 under(vec3 p) {
+  float turn = hash(floor(p.xy * 40.0)) * 0.8;
+  vec2 sum = vec2(0.0);
+  for (int i = 0; i < 6; i++) {
+    float a = turn + float(i) * 1.0472;
+    float over;
+    vec2 near = lightAt(p.xy + vec2(cos(a), sin(a)) * 0.3, p.z, over);
+    sum += mix(near, vec2(0.34, 0.0), over);
+  }
+  return sum / 6.0;
+}
+
+vec4 onScreen(vec3 lit, float cover) {
+  lit = clamp(lit, 0.0, 1.0);
+  vec3 shown = mix(lit * 12.92, 1.055 * pow(max(lit, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, lit));
+  // Half a step of noise hides the edges between shades of an 8-bit picture.
+  shown += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
+  return vec4(shown * cover, cover);
+}
+
 void main() {
   vec3 n = normalize(facing);
+#ifdef CUT
+  if (tall > cutAt(place.xy) - 0.002) discard;
+#endif
   bool level = n.z > 0.5;
-  vec3 base = level ? patterned(colour.rgb, place.xy, pattern.x, pattern.y) : colour.rgb;
+  // On upright faces patterns run along the floor and up.
+  vec2 face = level ? place.xy : vec2(dot(place.xy, normalize(vec2(-n.y, n.x) + 1e-6)), place.z);
+  vec3 base = patterned(colour.rgb, face, pattern.x, pattern.y);
+  if (!level && pattern.x > 7.5) base *= seams(face, pattern.x < 8.5 ? vec2(pattern.y, pattern.y * 0.7) : vec2(1e6, pattern.y));
   float over;
   vec2 own;
   if (level) {
     own = lightAt(place.xy, place.z, over);
-    if (over > 0.9) own *= 0.45; // under a table, seen from the side
+    if (over > 0.01) own = mix(own, under(place), over);
     if (n.z < 0.9) own.x *= 0.92;
   } else {
-    // An upright face gets its light from the floor in front of it, and more of it further up.
-    own = lightAt(place.xy + n.xy * 0.12, 0.0, over);
+    // An upright face gets its light from the floor in front of it, and more of it further up. Three places hide the steps of the map.
     float up = clamp(place.z / 2.7, 0.0, 1.0);
-    own = vec2(mix(own.x * 0.62, 0.86, up * 0.6), own.y * max(0.0, dot(n.xy, normalize(sun.xy))) * 0.9);
+    vec2 along = vec2(-n.y, n.x) * 0.16;
+    vec2 near = place.xy + n.xy * (0.12 + 0.25 * up);
+    vec3 sum = vec3(0.5, 0.0, 1.0);
+    for (int i = -2; i <= 2; i++) {
+      vec2 there = near + along * float(i);
+      float share = 3.0 - abs(float(i));
+#ifdef CUT
+      // Walls get light from the floor. What stands in front of them has a different height at every place.
+      vec2 own = lightAt(there, 0.0, over);
+      share *= 1.0 - over;
+#else
+      // Parts of machines and furniture get light from whatever is below. Inside something higher there is none.
+      float h = texture(heights, (there - area.xy) / area.zw).r;
+      if (h > place.z + 0.1) continue;
+      vec2 own = lightAt(there, h, over);
+#endif
+      sum += vec3(own, 1.0) * share;
+    }
+    own = sum.xy / sum.z;
+    float towards = dot(n.xy, normalize(sun.xy));
+    own = vec2(mix(own.x * 0.62, 0.86, up * 0.6), towards > 0.0 ? sunOn(place, normalize(n.xy)) * towards * 0.9 : 0.0);
   }
   float grey = dot(base, vec3(0.2126, 0.7152, 0.0722));
   // Light bounces between the floor and the white walls, so corners and small rooms are less dark than the sky alone makes them.
   float sky = own.x / (1.0 - (0.42 + 0.4 * grey) * (1.0 - own.x));
   vec3 lit = base * (vec3(0.80, 0.815, 0.835) * sky + vec3(0.285, 0.265, 0.235) * own.y);
   // Smooth surfaces mirror a little of the bright surroundings.
-  vec3 toEye = normalize(eye - place);
+  vec3 toEye = normalize(eye.xyz - place * eye.w);
   float shine = pow(max(0.0, dot(n, normalize(toEye + sun))), mix(60.0, 6.0, colour.a)) * (1.0 - colour.a);
   lit += vec3(0.10) * shine * own.x;
+  if (aside > 0.5 && level && place.z < 0.02 && colour.a < 0.6) {
+    float share = mix(0.05, 0.6, pow(1.0 - toEye.z, 4.0)) * (1.0 - colour.a) * 1.8;
+    vec4 seen = mirrored(place, toEye, colour.a * 2.0);
+    lit = mix(lit, seen.rgb, share * seen.a);
+  }
 
   float chosen = level ? texture(mask, (place.xy - area.xy) / area.zw).r : max(texture(mask, (place.xy + n.xy * 0.15 - area.xy) / area.zw).r, texture(mask, (place.xy - area.xy) / area.zw).r);
   lit *= mix(dim, 1.0, chosen);
-  lit = clamp(lit, 0.0, 1.0);
-  vec3 shown = mix(lit * 12.92, 1.055 * pow(max(lit, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, lit));
-  // Half a step of noise hides the edges between shades of an 8-bit picture.
-  shown += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
-  result = vec4(shown * alpha, alpha);
+#ifdef GLASS
+  if (aside > 0.5) {
+    // From the side a pane shows what is behind it, and mirrors more of the sky the flatter one looks at it.
+    float mirror = pow(1.0 - abs(dot(n, toEye)), 3.0);
+    result = onScreen(vec3(0.30, 0.42, 0.48) * mix(dim, 1.0, chosen), mix(0.22, 0.7, mirror));
+    return;
+  }
+#endif
+  result = onScreen(lit, alpha);
 }`;
 
 /** White where the emphasised spaces are. */

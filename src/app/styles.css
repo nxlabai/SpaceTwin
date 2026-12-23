@@ -205,6 +205,10 @@ button:disabled:hover { background: none; }
 .lists .scroll { margin-top: 16px; }
 .editor .plan { position: relative; max-height: 72vh; cursor: grab; user-select: none; -webkit-user-select: none; outline-offset: -2px; }
 .editor .plan[data-tool]:not([data-tool='select']) { cursor: crosshair; }
+.plan.aside[data-moving='true'] { cursor: grabbing; }
+.plan.aside .name { pointer-events: auto; cursor: pointer; }
+.aside-tools { display: grid; gap: 8px 40px; }
+@media (min-width: 700px) { .aside-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; } }
 .paper > canvas { position: absolute; inset: 0 0 auto; width: 100%; transform-origin: 0 0; }
 .paper > canvas + .plan { z-index: 1; }
 .keys { margin: 8px 0 0; max-width: none; font-size: 14px; }

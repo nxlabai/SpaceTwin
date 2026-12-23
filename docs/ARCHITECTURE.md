@@ -109,7 +109,7 @@ SpaceTwin/
 │  │  ├─ recognize/           벽, 개구부, 공간, 설비  현재 있음
 │  │  ├─ edits/               수정 명령, 작업 파일, 다시 불러오기 현재 있음
 │  │  └─ derive/              FloorPlan → Building    STEP 03-G
-│  ├─ scene/                  FloorPlan → SVG 도형, 재질 평면도(Three.js) 현재 있음 (3D 시점은 STEP 03-E)
+│  ├─ scene/                  FloorPlan → SVG 도형, 재질 평면도와 3D 시점(Three.js) 현재 있음
 │  ├─ presets/                예시 평면               현재 있음 (아파트 등은 STEP 03-F)
 │  ├─ runtime/                도면 워커, 파일 열기    현재 있음 (실행기, 저장소는 STEP 04, 06)
 │  ├─ adapters/               파일, API, MQTT         STEP 09, 10

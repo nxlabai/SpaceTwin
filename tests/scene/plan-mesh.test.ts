@@ -46,13 +46,41 @@ describe('MeshBuilder', () => {
   });
 });
 
+/** Sum of all triangles as arrows as long as they are large. It is nothing for bodies that are closed all around. */
+const openness = (triangles: readonly Triangle[]): Corner => triangles.map((t) => cross(t.corners)).reduce<Corner>(([x, y, z], [a, b, c]) => [x + a, y + b, z + c], [0, 0, 0]);
+/** Six times the volume inside. */
+const inside = (triangles: readonly Triangle[]) => triangles.reduce((sum, { corners }) => { const [n, [x, y, z]] = [cross(corners), corners[0]]; return sum + n[0] * x + n[1] * y + n[2] * z; }, 0);
+
+describe('bodies that can be cut open', () => {
+  it('are closed all around and face outwards, with holes too', () => {
+    const triangles = trianglesOf(new MeshBuilder().solid([square(3, 5, 4), square(4, 6, 1)], 0.5, 2.5, 'wall', 'wall-top').build());
+    for (const v of openness(triangles)) expect(v).toBeCloseTo(0, 4);
+    expect(inside(triangles) / 6).toBeCloseTo(15 * 2, 3);
+    for (const t of triangles) {
+      const n = cross(t.corners);
+      expect(n[0] * t.normal[0] + n[1] * t.normal[1] + n[2] * t.normal[2]).toBeGreaterThan(0);
+    }
+  });
+  it('floors around columns in a row have no corner in the middle of an edge', () => {
+    const triangles = trianglesOf(new MeshBuilder().flat([square(0, 0, 20), square(3, 5, 1), square(8, 5, 1), square(13, 5, 1)], 0, 'floor-epoxy').build());
+    expect(levelArea(triangles)).toBeCloseTo(397, 3);
+    const corners = triangles.flatMap((t) => t.corners);
+    const split = triangles.flatMap(({ corners: [a, b, c] }) => [[a, b], [b, c], [c, a]] as const).filter(([a, b]) => corners.some(([x, y]) => {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const along = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / length;
+      return along > 1e-4 && along < length - 1e-4 && Math.abs((x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0])) / length < 1e-4;
+    }));
+    expect(split).toEqual([]);
+  });
+});
+
 describe('planMeshes', () => {
   const plan = EXAMPLE.base;
-  const { structure, items, glass, looks } = planMeshes(plan);
+  const { floors: floorMesh, structure, items, glass, lintels, looks } = planMeshes(plan);
   const triangles = trianglesOf(structure);
 
   it('keeps the size of every floor', () => {
-    const floors = triangles.filter((t) => t.surface?.startsWith('floor-'));
+    const floors = trianglesOf(floorMesh).filter((t) => t.surface?.startsWith('floor-'));
     const spaces = plan.spaces.reduce((sum, s) => sum + areaWithHolesM2(s.outlineM, s.holesM), 0);
     const thresholds = plan.openings.filter((o) => o.kind !== 'window').reduce((sum, o) => sum + Math.hypot(o.spanM[1][0] - o.spanM[0][0], o.spanM[1][1] - o.spanM[0][1]) * (plan.walls.find((w) => w.id === o.wallId)?.thicknessM.value ?? 0), 0);
     expect(levelArea(floors)).toBeCloseTo(spaces + thresholds, 2);
@@ -71,10 +99,26 @@ describe('planMeshes', () => {
   });
 
   it('cuts everything at one height and puts nothing below the floor', () => {
-    for (const mesh of [structure, items, glass]) {
+    for (const mesh of [floorMesh, structure, items, glass, lintels]) {
       const heights = mesh.position.filter((_, i) => i % 3 === 2);
       expect(heights.every((z) => z >= 0 && z <= CUT_M + 1e-6)).toBe(true);
       expect(mesh.position.every(Number.isFinite)).toBe(true);
+    }
+  });
+
+  it('makes walls, columns and doors that are closed all around, so that a cut through them can be filled', () => {
+    for (const mesh of [structure, lintels]) for (const v of openness(trianglesOf(mesh))) expect(Math.abs(v)).toBeLessThan(0.01);
+  });
+
+  it('closes the walls over doors for views from the side, from the head of the door up', () => {
+    const doors = plan.openings.filter((o) => o.kind === 'door' && o.heightM.value < CUT_M);
+    const over = trianglesOf(lintels);
+    expect(doors.length).toBeGreaterThan(0);
+    for (const { spanM: [a, b], heightM } of doors) {
+      const [x, y] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const own = over.flatMap((t) => t.corners).filter(([px, py]) => Math.hypot(px - x, py - y) < Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 0.3);
+      expect(Math.min(...own.map((p) => p[2]))).toBeCloseTo(heightM.value, 4);
+      expect(Math.max(...own.map((p) => p[2]))).toBeCloseTo(CUT_M, 4);
     }
   });
 
@@ -115,6 +159,6 @@ describe('planMeshes', () => {
   it('draws nothing that was rejected', () => {
     const gone = <T extends { readonly status: string }>(list: readonly T[]) => list.map((e) => ({ ...e, status: 'rejected' as const }));
     const none = planMeshes({ ...plan, spaces: gone(plan.spaces), walls: gone(plan.walls), columns: gone(plan.columns), openings: gone(plan.openings), virtualBoundaries: gone(plan.virtualBoundaries), items: gone(plan.items) });
-    expect([none.structure, none.items, none.glass].map((m) => m.surface.length)).toEqual([0, 0, 0]);
+    expect([none.floors, none.structure, none.items, none.glass, none.lintels].map((m) => m.surface.length)).toEqual([0, 0, 0, 0, 0]);
   });
 });

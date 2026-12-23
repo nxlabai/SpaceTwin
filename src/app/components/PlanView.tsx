@@ -1,5 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { areaWithHolesM2 } from '../../core/geometry.ts';
 import type { FloorPlan } from '../../core/schema/index.ts';
 import { textWidth } from '../../scene/labels.ts';
@@ -8,7 +7,11 @@ import type { PlanPaths } from '../../scene/plan-paths.ts';
 import { formatNumber, nameIn, type Lang } from '../lang.ts';
 import { TEXT } from '../text.ts';
 import { FinishLegend, PlanNames, PlanPicture } from './PlanPicture.tsx';
-import type { PictureState } from './PlanPicture.tsx';
+import { SpaceView } from './SpaceView.tsx';
+import { NAME_PX, PLAN_MARGIN_M, frameStyle, useSize } from './frame.ts';
+import { usePicture } from './picture.ts';
+import type { PictureState } from './picture.ts';
+import { ISOMETRIC, WHOLE } from './view.ts';
 
 export interface Layers {
   readonly openings: boolean;
@@ -29,8 +32,6 @@ interface ShapesProps {
 }
 
 export const ALL_LAYERS: Layers = { openings: true, items: true, names: true };
-export const PLAN_MARGIN_M = 0.6;
-export const NAME_PX = 13;
 /** The plan itself, drawn anew only when it changes: a real one has hundreds of spaces and thousands of walls. */
 export const PlanShapes = memo(function PlanShapes({ plan, paths, lang, selected, onSelect, layers, size, picture = false }: ShapesProps) {
   const spaces = useMemo(() => new Map(plan.spaces.map((s) => [s.id, s])), [plan]);
@@ -72,28 +73,6 @@ export const PlanShapes = memo(function PlanShapes({ plan, paths, lang, selected
   );
 });
 
-/** Size of an element on the screen, as it changes. */
-export const useSize = <T extends Element>(): readonly [ref: (element: T | null) => (() => void) | undefined, size: { readonly width: number; readonly height: number }] => {
-  const [size, setSize] = useState({ width: 800, height: 500 });
-  const measure = useCallback((element: T | null) => {
-    if (!element) return undefined;
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry || entry.contentRect.width === 0) return;
-      const { width, height } = entry.contentRect;
-      setSize((now) => (now.width === width && now.height === height ? now : { width, height }));
-    });
-    observer.observe(element);
-    return () => { observer.disconnect(); };
-  }, []);
-  return [measure, size];
-};
-
-/** Shape of the frame around the plan. It must not follow the part that is shown, which is fitted to the frame. */
-export const frameStyle = (paths: PlanPaths): CSSProperties => {
-  const { width, height } = viewBoxAt(paths.bounds, PLAN_MARGIN_M);
-  return { aspectRatio: `${String(width)} / ${String(height)}` };
-};
-
 interface Props {
   readonly plan: FloorPlan;
   readonly label: string;
@@ -107,28 +86,58 @@ export function PlanView({ plan, label, lang, selected, onSelect }: Props) {
   const t = TEXT[lang];
   const paths = useMemo(() => planPaths(plan), [plan]);
   const [measure, { width, height }] = useSize<SVGSVGElement>();
-  const [state, setState] = useState<PictureState>('lines');
-  const [lines, setLines] = useState(false);
+  const [mode, setMode] = useState<Mode>('picture');
   const [emphasis, setEmphasis] = useState(false);
-  const view = fitBox(viewBoxAt(paths.bounds, PLAN_MARGIN_M), width, height);
+  const [view, setView] = useState(WHOLE);
+  const [stand, setStand] = useState(ISOMETRIC);
+  const rendered = usePicture(plan, paths, true, mode !== 'lines');
+  const box = fitBox(viewBoxAt(paths.bounds, PLAN_MARGIN_M), width, height);
   const chosen = useMemo(() => [selected], [selected]);
-  const picture = state === 'ready' && !lines;
+  const failed = rendered.state === 'failed';
+  const picture = rendered.state === 'ready' && mode === 'picture';
   return (
     <>
-      <div className="paper">
-        {lines || state === 'failed' ? null : (
-          <PlanPicture plan={plan} paths={paths} box={view} width={width} height={height} projection="top" emphasis={emphasis ? chosen : null} items onState={setState} />
-        )}
-        <svg className={picture ? 'plan on-picture' : 'plan'} style={frameStyle(paths)} ref={measure} role="img" aria-label={label} viewBox={`${String(view.x)} ${String(view.y)} ${String(view.width)} ${String(view.height)}`}>
-          <PlanShapes plan={plan} paths={paths} lang={lang} selected={chosen} onSelect={onSelect} layers={ALL_LAYERS} size={((picture ? NAME_PX + 2 : NAME_PX) * view.width) / width} picture={picture} />
-        </svg>
-      </div>
+      {mode === 'space' && !failed ? (
+        <SpaceView
+          plan={plan} paths={paths} picture={rendered} label={label} lang={lang} picked={chosen} emphasis={emphasis} names view={view} onView={setView} stand={stand} onStand={setStand}
+          onPick={(id) => { if (id !== null && plan.spaces.some((s) => s.id === id)) onSelect(id); }}
+        />
+      ) : (
+        <div className="paper">
+          {picture && rendered.engine ? <PlanPicture plan={plan} engine={rendered.engine} look={{ projection: 'top', box }} width={width} height={height} emphasis={emphasis ? chosen : null} /> : null}
+          <svg className={picture ? 'plan on-picture' : 'plan'} style={frameStyle(paths)} ref={measure} role="img" aria-label={label} viewBox={`${String(box.x)} ${String(box.y)} ${String(box.width)} ${String(box.height)}`}>
+            <PlanShapes plan={plan} paths={paths} lang={lang} selected={chosen} onSelect={onSelect} layers={ALL_LAYERS} size={((picture ? NAME_PX + 2 : NAME_PX) * box.width) / width} picture={picture} />
+          </svg>
+        </div>
+      )}
       <div className="pills view-pills" role="group" aria-label={t.view}>
-        <button type="button" aria-pressed={!lines && state !== 'failed'} disabled={state === 'failed'} onClick={() => { setLines(!lines); setState('lines'); }}>{t.picture}</button>
-        <button type="button" aria-pressed={emphasis} disabled={!picture} onClick={() => { setEmphasis(!emphasis); }}>{t.emphasis}</button>
+        <ViewPills lang={lang} mode={mode} onMode={setMode} state={rendered.state} emphasis={emphasis} onEmphasis={setEmphasis} />
       </div>
-      {state === 'failed' ? <p className="keys">{t.noPicture}</p> : null}
-      {picture ? <FinishLegend plan={plan} lang={lang} /> : <PlanLegend plan={plan} lang={lang} />}
+      {failed ? <p className="keys">{t.noPicture}</p> : null}
+      {rendered.state === 'ready' && mode !== 'lines' ? <FinishLegend plan={plan} lang={lang} /> : <PlanLegend plan={plan} lang={lang} />}
+    </>
+  );
+}
+
+/** Lines, the plan with materials, or the building from the side. */
+export type Mode = 'lines' | 'picture' | 'space';
+interface PillsProps {
+  readonly lang: Lang;
+  readonly mode: Mode;
+  readonly onMode: (mode: Mode) => void;
+  readonly state: PictureState;
+  readonly emphasis: boolean;
+  readonly onEmphasis: (emphasis: boolean) => void;
+}
+export function ViewPills({ lang, mode, onMode, state, emphasis, onEmphasis }: PillsProps) {
+  const t = TEXT[lang];
+  const failed = state === 'failed';
+  return (
+    <>
+      {(['picture', 'space'] as const).map((name) => (
+        <button key={name} type="button" aria-pressed={mode === name && !failed} disabled={failed} onClick={() => { onMode(mode === name ? 'lines' : name); }}>{t[name]}</button>
+      ))}
+      <button type="button" aria-pressed={emphasis} disabled={mode === 'lines' || state !== 'ready'} onClick={() => { onEmphasis(!emphasis); }}>{t.emphasis}</button>
     </>
   );
 }

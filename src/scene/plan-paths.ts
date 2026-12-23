@@ -1,6 +1,7 @@
 import { labelSpot } from '../core/geometry.ts';
 import type { Point } from '../core/geometry.ts';
 import type { FloorPlan } from '../core/schema/index.ts';
+import { band, itemRing } from './footprint.ts';
 
 /** Shapes of a plan as SVG path data. Plans count upwards and SVG downwards, so y is negated everywhere. */
 
@@ -10,19 +11,8 @@ const xy = ([x, y]: Point): string => `${n(x)} ${n(-y)}`;
 export const linePath = (points: readonly Point[]): string => `M${points.map(xy).join('L')}`;
 export const ringPath = (rings: readonly (readonly Point[])[]): string => rings.map((ring) => `${linePath(ring)}Z`).join('');
 
-/** Rectangle around a line, such as a wall around its axis. */
-export const bandPath = ([a, b]: readonly [Point, Point], width: number): string => {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (length === 0) return '';
-  const [nx, ny] = [(-(b[1] - a[1]) / length) * (width / 2), ((b[0] - a[0]) / length) * (width / 2)];
-  return ringPath([[[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]]);
-};
-
-const itemPath = ({ positionM: [x, y], rotationDeg, widthM, depthM }: FloorPlan['items'][number]): string => {
-  const angle = (rotationDeg * Math.PI) / 180;
-  const [dx, dy] = [(Math.cos(angle) * widthM) / 2, (Math.sin(angle) * widthM) / 2];
-  return bandPath([[x - dx, y - dy], [x + dx, y + dy]], depthM);
-};
+/** A line without length gives nothing to draw. */
+export const bandPath = ([a, b]: readonly [Point, Point], width: number): string => (a[0] === b[0] && a[1] === b[1] ? '' : ringPath([band([a, b], width)]));
 
 export interface Bounds {
   readonly minX: number;
@@ -68,7 +58,7 @@ export const planPaths = (plan: FloorPlan): PlanPaths => {
     }),
     walls: walls.map((w) => bandPath(w.axisM, w.thicknessM.value)).join(''),
     columns: columns.map((c) => ringPath([c.outlineM])).join(''),
-    items: shown(plan.items).map(itemPath).join(''),
+    items: ringPath(shown(plan.items).map(itemRing)),
     gaps: openings.map((o) => bandPath(o.spanM, (thickness.get(o.wallId) ?? 0.1) + 0.01)).join(''),
     openings: { door: of('door'), window: of('window'), shutter: of('shutter'), open: of('open') },
     boundaries: shown(plan.virtualBoundaries).map((v) => linePath(v.lineM)).join(''),

@@ -1,4 +1,5 @@
 import type { Point } from '../core/geometry.ts';
+import type { Camera, Seen } from './camera.ts';
 
 /** Rough width of a text in units of its size: Korean letters are square, Latin ones a little over half as wide. */
 export const textWidth = (text: string): number => [...text].reduce((sum, c) => sum + (c.charCodeAt(0) > 0x1100 ? 1 : 0.6), 0);
@@ -56,4 +57,14 @@ export const placeLabels = (requests: readonly LabelRequest[], size: number): La
     placed.push({ id, lines: fitting, at: spot, upright });
   }
   return placed;
+};
+
+/**
+ * Room for a name on a floor seen from the side, in pixels: how far one gets from its middle to the left and right, and
+ * up and down on the screen, without leaving the rectangle around it on the plan.
+ */
+export const roomSeen = ({ azimuthDeg, elevationDeg }: Camera, { pxPerM }: Seen, widthM: number, heightM: number): { readonly width: number; readonly height: number } => {
+  const [s, c] = [Math.abs(Math.sin((azimuthDeg * Math.PI) / 180)), Math.abs(Math.cos((azimuthDeg * Math.PI) / 180))];
+  const reach = (alongX: number, alongY: number) => Math.min(alongX < 1e-6 ? Infinity : widthM / alongX, alongY < 1e-6 ? Infinity : heightM / alongY);
+  return { width: reach(c, s) * pxPerM, height: reach(s, c) * Math.sin((elevationDeg * Math.PI) / 180) * pxPerM };
 };

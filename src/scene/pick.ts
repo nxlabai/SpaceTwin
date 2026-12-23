@@ -1,6 +1,7 @@
 import { contains } from '../core/geometry.ts';
 import type { Point } from '../core/geometry.ts';
 import type { FloorPlan } from '../core/schema/index.ts';
+import type { Surface } from './surfaces.ts';
 
 /** Distance from a point to a stretch of a line, and the point of the stretch that is nearest. */
 export const nearestOnLine = (a: Point, b: Point, p: Point): { readonly at: Point; readonly gap: number } => {
@@ -11,6 +12,8 @@ export const nearestOnLine = (a: Point, b: Point, p: Point): { readonly at: Poin
 };
 const gapTo = (line: readonly Point[], p: Point): number => Math.min(...line.slice(1).map((b, i) => nearestOnLine(line[i] ?? b, b, p).gap));
 
+const there = <T extends { readonly status: string }>(list: readonly T[]) => list.filter((e) => e.status !== 'rejected');
+
 /** Walls take less room beside them than other lines, because spaces are picked more often. */
 const WALL_SHARE = 0.4;
 
@@ -19,7 +22,6 @@ const WALL_SHARE = 0.4;
  * `reachM` is how far beside a line still counts, and grows when the plan is shown smaller.
  */
 export const pick = (plan: FloorPlan, p: Point, reachM: number, shown: { readonly openings: boolean; readonly items: boolean }): string | null => {
-  const there = <T extends { readonly status: string }>(list: readonly T[]) => list.filter((e) => e.status !== 'rejected');
   const nearest = (list: readonly { readonly id: string; readonly gap: number }[]) => list.filter((e) => e.gap <= reachM).sort((a, b) => a.gap - b.gap)[0]?.id;
   const thin = nearest([
     ...(shown.openings ? there(plan.openings).map((o) => ({ id: o.id, gap: gapTo(o.spanM, p) })) : []),
@@ -39,4 +41,29 @@ export const pick = (plan: FloorPlan, p: Point, reachM: number, shown: { readonl
   const space = there(plan.spaces).find((s) => contains([s.outlineM, ...s.holesM ?? []], p));
   // Beside a thin wall and outside of every space, the wall is meant.
   return space?.id ?? nearest(there(plan.walls).map((w) => ({ id: w.id, gap: Math.max(0, gapTo(w.axisM, p) - w.thicknessM.value / 2) }))) ?? null;
+};
+
+/** What a view from the side shows at a pixel. */
+export interface Hit {
+  readonly at: Point;
+  readonly heightM: number;
+  /** Direction an upright surface faces, or null for a level one. */
+  readonly facing: Point | null;
+  readonly surface: Surface;
+}
+const OF_OPENINGS: ReadonlySet<Surface> = new Set<Surface>(['door', 'handle', 'frame', 'glass', 'shutter']);
+/** From a side of a thing into it. */
+const INWARD_M = 0.02;
+
+/** What the user means by something seen from the side. `reachM` is how far beside a line on the floor still counts. */
+export const pickSeen = (plan: FloorPlan, { at: [x, y], heightM, facing, surface }: Hit, reachM: number): string | null => {
+  const p: Point = facing ? [x - facing[0] * INWARD_M, y - facing[1] * INWARD_M] : [x, y];
+  if (OF_OPENINGS.has(surface)) {
+    // An open door stands beside its gap, but never further away than it is wide.
+    const near = there(plan.openings).map((o) => ({ id: o.id, gap: gapTo(o.spanM, p), width: Math.hypot(o.spanM[1][0] - o.spanM[0][0], o.spanM[1][1] - o.spanM[0][1]) }))
+      .filter((o) => o.gap <= o.width + INWARD_M).sort((a, b) => a.gap - b.gap)[0];
+    if (near) return near.id;
+  }
+  // Only on the floor may one mean a line that is a little beside the pointer.
+  return pick(plan, p, heightM < INWARD_M && !facing ? reachM : INWARD_M, { openings: true, items: true });
 };

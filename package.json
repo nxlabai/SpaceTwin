@@ -17,6 +17,7 @@
     "test:coverage": "vitest run --coverage",
     "schemas": "node tools/generate-schemas.ts",
     "example": "node tools/generate-example.ts",
+    "check:picture": "node tools/check-picture.ts",
     "cad:convert": "node tools/cad/convert.ts",
     "cad:inspect": "node tools/cad/inspect.ts",
     "cad:recognize": "node tools/cad/recognize.ts"
@@ -36,6 +37,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
+    "playwright-core": "1.63.0",
     "typescript": "~6.0",
     "typescript-eslint": "^8.77.0",
     "vite": "^8.4.5",

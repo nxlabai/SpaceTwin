@@ -55,10 +55,10 @@ const LIST = [
       { ko: '인식 결과 검토와 수정, 되돌리기', en: 'Review and correct what was recognised, with undo' },
       { ko: '개정 도면에 수정 이어받기', en: 'Carry corrections over to a revised drawing' },
       { ko: '재질, 가구, 그림자가 있는 2D 평면도와 공간 강조', en: '2D plan with materials, furniture and shadows, and emphasis on a space' },
+      { ko: '돌려 볼 수 있는 3D 공간과 Isometric 화면', en: '3D view that can be turned, and an isometric view' },
       { ko: '작업을 파일로 저장하고 다시 열기', en: 'Save your work to a file and open it again' },
     ],
     next: [
-      { step: '03-E', ko: '3D 실내 공간', en: '3D interior' },
       { step: '03-F', ko: '가구, 설비, 조명, 재질 편집', en: 'Edit furniture, equipment, lighting and materials' },
       { step: '03-G', ko: '물리 구역 변환과 가상 센서 배치', en: 'Physical zones and virtual sensors' },
       { step: '03-H', ko: '브라우저에 저장, PNG, SVG, JSON, GLB 내보내기', en: 'Keep projects in the browser, and export PNG, SVG, JSON and GLB' },

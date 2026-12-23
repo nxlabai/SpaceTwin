@@ -3,28 +3,24 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Underlay } from '../../cad/underlay.ts';
 import type { Point } from '../../core/geometry.ts';
 import type { FloorPlan } from '../../core/schema/index.ts';
-import { bandPath, fitBox, linePath, ringPath, viewBoxAt } from '../../scene/plan-paths.ts';
+import { footprint } from '../../scene/footprint.ts';
+import { fitBox, linePath, ringPath, viewBoxAt } from '../../scene/plan-paths.ts';
 import type { PlanPaths } from '../../scene/plan-paths.ts';
 import { pick } from '../../scene/pick.ts';
 import { planLines, snap } from '../../scene/snap.ts';
 import type { Snapped } from '../../scene/snap.ts';
 import { PlanPicture } from '../components/PlanPicture.tsx';
-import type { PictureState } from '../components/PlanPicture.tsx';
-import { NAME_PX, PLAN_MARGIN_M, PlanShapes, frameStyle, useSize } from '../components/PlanView.tsx';
+import type { Picture } from '../components/picture.ts';
+import { MAX_ZOOM, WHOLE } from '../components/view.ts';
+import type { View } from '../components/view.ts';
+import { PlanShapes } from '../components/PlanView.tsx';
+import { NAME_PX, PLAN_MARGIN_M, frameStyle, useSize } from '../components/frame.ts';
 import type { Layers } from '../components/PlanView.tsx';
 import { formatNumber } from '../lang.ts';
 import type { Lang } from '../lang.ts';
 import { UnderlayCanvas } from './UnderlayCanvas.tsx';
 import { REVIEW_TEXT } from './text.ts';
 import type { Tool } from './text.ts';
-
-/** Zoom 1 shows the whole plan. Without a centre it is in the middle. */
-export interface View {
-  readonly zoom: number;
-  readonly centre: Point | null;
-}
-export const WHOLE: View = { zoom: 1, centre: null };
-export const MAX_ZOOM = 64;
 
 interface Props {
   readonly plan: FloorPlan;
@@ -49,7 +45,8 @@ interface Props {
   /** Place an item of a list speaks of. */
   readonly mark: Point | null;
   /** Rendered picture instead of lines, with `emphasis` on what is picked. Null shows lines. */
-  readonly picture: { readonly state: PictureState; readonly onState: (state: PictureState) => void; readonly emphasis: boolean } | null;
+  readonly picture: Picture | null;
+  readonly emphasis: boolean;
 }
 
 const REACH_PX = 9;
@@ -58,25 +55,8 @@ const SNAP_PX = 12;
 const STILL_PX = 4;
 const CROSS_STEP_PX = 24;
 
-/** Outline of a picked element that is not a space. */
-const shapeOf = (plan: FloorPlan, id: string): string | null => {
-  const wall = plan.walls.find((w) => w.id === id);
-  if (wall) return bandPath(wall.axisM, wall.thicknessM.value);
-  const opening = plan.openings.find((o) => o.id === id);
-  if (opening) return bandPath(opening.spanM, plan.walls.find((w) => w.id === opening.wallId)?.thicknessM.value ?? 0.1);
-  const boundary = plan.virtualBoundaries.find((v) => v.id === id);
-  if (boundary) return linePath(boundary.lineM);
-  const column = plan.columns.find((c) => c.id === id);
-  if (column) return ringPath([column.outlineM]);
-  const item = plan.items.find((i) => i.id === id);
-  if (!item) return null;
-  const [angle, half] = [(item.rotationDeg * Math.PI) / 180, item.widthM / 2];
-  const [dx, dy] = [Math.cos(angle) * half, Math.sin(angle) * half];
-  return bandPath([[item.positionM[0] - dx, item.positionM[1] - dy], [item.positionM[0] + dx, item.positionM[1] + dy]], item.depthM);
-};
-
 /** Plan that can be moved, picked from and drawn on, with mouse, touch or keyboard. */
-export function PlanEditor({ plan, paths, underlay, layer, label, lang, picked, onPick, layers, view, onView, tool, points, onPoints, onFinish, onCancel, outline, mark, picture }: Props) {
+export function PlanEditor({ plan, paths, underlay, layer, label, lang, picked, onPick, layers, view, onView, tool, points, onPoints, onFinish, onCancel, outline, mark, picture, emphasis }: Props) {
   const t = REVIEW_TEXT[lang];
   const [measure, { width, height }] = useSize<SVGSVGElement>();
   const svg = useRef<SVGSVGElement | null>(null);
@@ -175,11 +155,11 @@ export function PlanEditor({ plan, paths, underlay, layer, label, lang, picked, 
   return (
     <div className="editor">
       <div className="paper">
-        {picture && picture.state !== 'failed' ? (
+        {picture?.engine && picture.state === 'ready' ? (
           // Without perspective while drawing, so that the edges of the walls lie where they are clicked.
           <PlanPicture
-            plan={plan} paths={paths} box={box} width={width} height={height} projection={tool === 'select' ? 'top' : 'flat'}
-            emphasis={picture.emphasis ? picked : null} items={layers.items} onState={picture.onState}
+            plan={plan} engine={picture.engine} look={{ projection: tool === 'select' ? 'top' : 'flat', box }} width={width} height={height}
+            emphasis={emphasis ? picked : null}
           />
         ) : null}
         {underlay && !rendered ? <UnderlayCanvas underlay={underlay} view={box} width={width} height={height} layer={layer} /> : null}
@@ -192,8 +172,8 @@ export function PlanEditor({ plan, paths, underlay, layer, label, lang, picked, 
         >
           <PlanShapes plan={plan} paths={paths} lang={lang} selected={picked} layers={layers} size={(rendered ? NAME_PX + 2 : NAME_PX) * metresPerPx} picture={rendered} />
           {picked.map((id) => {
-            const shape = shapeOf(plan, id);
-            return shape === null ? null : <path key={id} className="picked" d={shape} />;
+            const shape = plan.spaces.some((s) => s.id === id) ? null : footprint(plan, id);
+            return shape && <path key={id} className="picked" d={ringPath(shape)} />;
           })}
           {outline ? <path className="drawn-area" d={ringPath([outline])} /> : null}
           {mark ? <circle className="mark" cx={mark[0]} cy={-mark[1]} r={size * 1.8} /> : null}

@@ -36,6 +36,21 @@ const inset = (ring: readonly Point[], by: number): Point[] => ring.map(([x, y],
   return [x + (ux + vx) * scale, y + (uy + vy) * scale];
 });
 
+type Triangle = readonly [Point, Point, Point];
+/** Splits a triangle at every corner that lies on one of its edges, as with columns in a row. Otherwise the floor has pinholes there. */
+const divided = (triangle: Triangle, corners: readonly Point[]): Triangle[] => {
+  for (const [a, b, c] of [triangle, [triangle[1], triangle[2], triangle[0]], [triangle[2], triangle[0], triangle[1]]] satisfies Triangle[]) {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const length = Math.hypot(dx, dy);
+    const on = corners.find(([x, y]) => {
+      const along = ((x - a[0]) * dx + (y - a[1]) * dy) / length;
+      return along > 1e-6 && along < length - 1e-6 && Math.abs((x - a[0]) * dy - (y - a[1]) * dx) < 1e-6 * length;
+    });
+    if (on) return [...divided([a, on, c], corners), ...divided([on, b, c], corners)];
+  }
+  return [triangle];
+};
+
 export class MeshBuilder {
   #position = new Float32Array(3 * 4096);
   #normal = new Int8Array(3 * 4096);
@@ -73,7 +88,8 @@ export class MeshBuilder {
       const [a, b, c] = [all[i], all[j], all[k]];
       if (!a || !b || !c) continue;
       const turn = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-      for (const p of turn >= 0 ? [a, b, c] : [a, c, b]) this.#corner(p[0], p[1], z, 0, 0, 1, index);
+      const triangle: Triangle = turn >= 0 ? [a, b, c] : [a, c, b];
+      for (const part of holes.length > 0 ? divided(triangle, all) : [triangle]) for (const p of part) this.#corner(p[0], p[1], z, 0, 0, 1, index);
     }
     return this;
   }
@@ -101,14 +117,21 @@ export class MeshBuilder {
     return this.flat(inner, toZ, top);
   }
 
+  /** Body that is closed below as well, so that it can be cut open. */
+  solid(rings: readonly (readonly Point[])[], fromZ: number, toZ: number, side: Surface, top: Surface = side): this {
+    const first = this.#count;
+    this.flat(rings, fromZ, side);
+    // Seen from below: the corners the other way round.
+    for (let i = first; i < this.#count; i += 3) {
+      const [p, q] = [this.#position.slice(i * 3, i * 3 + 3), this.#position.slice(i * 3 + 3, i * 3 + 6)];
+      this.#position.set(q, i * 3);
+      this.#position.set(p, i * 3 + 3);
+      for (const k of [0, 1, 2]) this.#normal[(i + k) * 3 + 2] = -127;
+    }
+    return this.prism(rings, fromZ, toZ, side, top);
+  }
+
   build(): Mesh {
     return { position: this.#position.slice(0, this.#count * 3), normal: this.#normal.slice(0, this.#count * 3), surface: this.#surface.slice(0, this.#count) };
   }
 }
-
-/** Corners of a rectangle around a line. */
-export const band = ([a, b]: readonly [Point, Point], width: number): Point[] => {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  const [nx, ny] = [(-(b[1] - a[1]) / length) * (width / 2), ((b[0] - a[0]) / length) * (width / 2)];
-  return [[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]];
-};
