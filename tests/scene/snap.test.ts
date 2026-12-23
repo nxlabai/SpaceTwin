@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { linesBounds } from '../../src/scene/plan-paths.ts';
-import { planLines, snap } from '../../src/scene/snap.ts';
+import { planLines, snap, wallLines } from '../../src/scene/snap.ts';
 import { smallPlan } from '../fixtures/small-plan.ts';
 
 const lines = [planLines(smallPlan)];
@@ -26,6 +26,41 @@ describe('snap', () => {
   it('does not go to what was excluded', () => {
     const without = { ...smallPlan, spaces: smallPlan.spaces.map((s) => ({ ...s, status: 'rejected' as const })) };
     expect(snap([planLines(without)], [3, 0.1], 0.2).to).toBe('free');
+  });
+});
+
+describe('snap on a grid', () => {
+  it('gives round sizes where no line holds the point', () => {
+    expect(snap([], [3.04, 1.97], 0.2, undefined, 0.1)).toEqual({ at: [3, 2], to: 'free' });
+    expect(snap([], [4.04, 2.05], 0.2, [3, 2], 0.1)).toEqual({ at: [4, 2], to: 'straight' });
+  });
+
+  it('stays on a line and moves only along it', () => {
+    const line = [Float32Array.from([0, 0.25, 6, 0.25])];
+    expect(snap(line, [3.04, 0.3], 0.2, undefined, 0.1)).toEqual({ at: [3, 0.25], to: 'line' });
+    expect(snap(line, [6.04, 0.25], 0.01, undefined, 0.1).to).toBe('free');
+  });
+});
+
+describe('wallLines', () => {
+  const [wall] = smallPlan.walls;
+  if (!wall) throw new Error('No wall');
+  const thick = { basis: 'user' as const, value: 0.2 };
+  // Walls reach over the corner by half of their thickness, as those of a drawn room do.
+  const walls = [
+    { ...wall, id: 'A', axisM: [[-0.1, 0], [4.1, 0]] as typeof wall.axisM, thicknessM: thick },
+    { ...wall, id: 'B', axisM: [[4, -0.1], [4, 3.1]] as typeof wall.axisM, thicknessM: thick },
+  ];
+  const ends = (list: typeof walls) => [...wallLines({ ...smallPlan, walls: list })].map((v) => Math.round(v * 1000) / 1000);
+
+  it('end where the middles of two walls meet', () => {
+    expect(ends(walls)).toEqual([-0.1, 0, 4, 0, 4, 0, 4, 3.1]);
+  });
+
+  it('are left as they are where walls only cross or run along each other', () => {
+    const cross = [walls[0]!, { ...walls[1]!, axisM: [[2, -2], [2, 2]] as typeof wall.axisM }];
+    expect(ends(cross)).toEqual([-0.1, 0, 4.1, 0, 2, -2, 2, 2]);
+    expect(ends([walls[0]!, { ...walls[0]!, id: 'C', status: 'rejected' as unknown as typeof wall.status }])).toEqual([-0.1, 0, 4.1, 0]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ISOMETRIC_DEG, cameraMatrix, floorAt, projector, viewer, wholeSpan } from '../../src/scene/camera.ts';
 import type { Camera, Place } from '../../src/scene/camera.ts';
-import { roomSeen } from '../../src/scene/labels.ts';
+import { nameHeight, roomSeen } from '../../src/scene/labels.ts';
 
 const [W, H] = [1200, 800];
 const camera = (more: Partial<Camera> = {}): Camera => ({ target: [30, 20], spanM: 40, azimuthDeg: 45, elevationDeg: ISOMETRIC_DEG, parallel: true, ...more });
@@ -73,12 +73,14 @@ describe('camera', () => {
   });
 
   it('fits a whole plan from every side', () => {
-    const bounds = { minX: 0, minY: 0, maxX: 60, maxY: 40 };
-    for (const parallel of [true, false]) {
+    // A small home is hardly wider than its walls are high.
+    for (const [w, d] of [[60, 40], [12, 9], [5, 4]] as const) for (const parallel of [true, false]) {
+      const bounds = { minX: 30 - w / 2, minY: 20 - d / 2, maxX: 30 + w / 2, maxY: 20 + d / 2 };
+      const [x0, y0, x1, y1] = [bounds.minX, bounds.minY, bounds.maxX, bounds.maxY];
       for (const elevationDeg of [15, 35, 60, 90]) {
         const spanM = wholeSpan(bounds, W / H, elevationDeg, parallel);
         for (let azimuthDeg = 0; azimuthDeg < 360; azimuthDeg += 15) {
-          for (const p of [[0, 0, 0], [60, 0, 0], [60, 40, 0], [0, 40, 0], [0, 0, 2.7], [60, 40, 2.7]] satisfies Place[]) {
+          for (const p of [0, 2.7].flatMap((z): Place[] => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]])) {
             const { x, y } = seen(camera({ spanM, azimuthDeg, elevationDeg, parallel }), p);
             expect(x > 0 && x < W && y > 0 && y < H, `${String(azimuthDeg)}° ${String(elevationDeg)}° ${String(parallel)} ${p.join()}`).toBe(true);
           }
@@ -98,5 +100,30 @@ describe('room for a name in a view from the side', () => {
   it('is lower the flatter one looks', () => {
     expect(at(0, 90).height).toBeCloseTo(30, 6);
     expect(at(0, 30).height).toBeCloseTo(15, 6);
+  });
+});
+
+describe('height of a name in a view from the side', () => {
+  const room = (w: number, d: number): [number, number][] => [[30 - w / 2, 20 - d / 2], [30 + w / 2, 20 - d / 2], [30 + w / 2, 20 + d / 2], [30 - w / 2, 20 + d / 2]];
+  const height = (c: Camera, w: number, d: number, cutM = 2.1) => nameHeight(c, [30, 20], [room(w, d)], cutM);
+  it('is the floor of a wide room, and the opening of a narrow one', () => {
+    expect(height(camera(), 12, 12)).toBe(0);
+    expect(height(camera(), 1.2, 1.2)).toBeCloseTo(2.1 + 0.6 - 0.6 * Math.SQRT2 * Math.SQRT1_2, 9);
+    expect(height(camera(), 0.4, 0.4)).toBe(2.1);
+  });
+  it('is the floor where nothing stands in front: seen from above, or with low walls', () => {
+    expect(height(camera({ elevationDeg: 90 }), 1.2, 1.2)).toBe(0);
+    expect(height(camera(), 3, 3, 0.3)).toBe(0);
+  });
+  it('keeps the line of sight over the wall in front, in both kinds of view', () => {
+    for (const parallel of [true, false]) {
+      const c = camera({ parallel, spanM: 15 });
+      const { place, direction } = viewer(c);
+      const z = height(c, 3, 3);
+      const way: Place = direction ? place : [place[0] - 30, place[1] - 20, place[2] - z];
+      const t = 1.5 / Math.max(Math.abs(way[0]), Math.abs(way[1]));
+      expect(z).toBeGreaterThan(0);
+      expect(z + way[2] * t).toBeGreaterThan(2.1);
+    }
   });
 });

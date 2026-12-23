@@ -48,7 +48,7 @@ const LIST = [
   {
     id: 'spatial', step: '03', status: 'prototype',
     name: { ko: '공간 모델링', en: 'Spatial Modeling' },
-    purpose: { ko: 'CAD 도면에서 실내 공간을 만들고 고칩니다.', en: 'Turn CAD drawings into indoor spaces and correct them.' },
+    purpose: { ko: 'CAD 도면에서 실내 공간을 만들거나 직접 그리고 고칩니다.', en: 'Turn CAD drawings into indoor spaces, or draw them, and edit them.' },
     now: [
       { ko: 'DWG를 DXF로 변환 (PC 명령)', en: 'Convert DWG to DXF (command on your computer)' },
       { ko: 'DXF에서 벽, 문, 창, 가구, 설비, 공간을 인식', en: 'Recognise walls, doors, windows, furniture, equipment and spaces in DXF' },
@@ -56,10 +56,11 @@ const LIST = [
       { ko: '개정 도면에 수정 이어받기', en: 'Carry corrections over to a revised drawing' },
       { ko: '재질, 가구, 그림자가 있는 2D 평면도와 공간 강조', en: '2D plan with materials, furniture and shadows, and emphasis on a space' },
       { ko: '돌려 볼 수 있는 3D 공간과 Isometric 화면', en: '3D view that can be turned, and an isometric view' },
+      { ko: '가구, 설비, 조명, 재질 편집', en: 'Edit furniture, equipment, lighting and materials' },
+      { ko: '도면 없이 방 그리기, 예시 아파트', en: 'Draw rooms without a drawing, and an example apartment' },
       { ko: '작업을 파일로 저장하고 다시 열기', en: 'Save your work to a file and open it again' },
     ],
     next: [
-      { step: '03-F', ko: '가구, 설비, 조명, 재질 편집', en: 'Edit furniture, equipment, lighting and materials' },
       { step: '03-G', ko: '물리 구역 변환과 가상 센서 배치', en: 'Physical zones and virtual sensors' },
       { step: '03-H', ko: '브라우저에 저장, PNG, SVG, JSON, GLB 내보내기', en: 'Keep projects in the browser, and export PNG, SVG, JSON and GLB' },
     ],

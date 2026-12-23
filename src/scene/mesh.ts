@@ -71,8 +71,13 @@ export class MeshBuilder {
       this.#normal = grown(this.#normal, new Int8Array(this.#normal.length * 2));
       this.#surface = grown(this.#surface, new Uint8Array(this.#surface.length * 2));
     }
-    this.#position.set([x, y, z], this.#count * 3);
-    this.#normal.set([Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127)], this.#count * 3);
+    const at = this.#count * 3;
+    this.#position[at] = x;
+    this.#position[at + 1] = y;
+    this.#position[at + 2] = z;
+    this.#normal[at] = Math.round(nx * 127);
+    this.#normal[at + 1] = Math.round(ny * 127);
+    this.#normal[at + 2] = Math.round(nz * 127);
     this.#surface[this.#count] = surface;
     this.#count += 1;
   }
@@ -101,7 +106,12 @@ export class MeshBuilder {
       const [b, c, d] = [low[k] ?? a, high[k] ?? a, high[i] ?? a];
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const [nx, ny] = [((b[1] - a[1]) / length) * Math.sqrt(1 - rise * rise), (-(b[0] - a[0]) / length) * Math.sqrt(1 - rise * rise)];
-      for (const [p, z] of [[a, fromZ], [b, fromZ], [c, toZ], [a, fromZ], [c, toZ], [d, toZ]] as const) this.#corner(p[0], p[1], z, nx, ny, rise, surface);
+      this.#corner(a[0], a[1], fromZ, nx, ny, rise, surface);
+      this.#corner(b[0], b[1], fromZ, nx, ny, rise, surface);
+      this.#corner(c[0], c[1], toZ, nx, ny, rise, surface);
+      this.#corner(a[0], a[1], fromZ, nx, ny, rise, surface);
+      this.#corner(c[0], c[1], toZ, nx, ny, rise, surface);
+      this.#corner(d[0], d[1], toZ, nx, ny, rise, surface);
     });
   }
 

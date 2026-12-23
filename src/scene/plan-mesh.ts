@@ -77,6 +77,12 @@ class Shapes {
   }
 }
 
+/** Whether the boxes around two lines come within `reach` of each other. */
+const meet = (a: readonly Point[], b: readonly Point[], reach: number): boolean => [0, 1].every((k) => {
+  const [p, q] = [a.map((c) => c[k] ?? 0), b.map((c) => c[k] ?? 0)];
+  return Math.min(...p) <= Math.max(...q) + reach && Math.min(...q) <= Math.max(...p) + reach;
+});
+
 /** Stretches of a line, from 0 to 1, where `keep` holds. */
 const stretches = (line: Segment, keep: (p: Point) => boolean): (readonly [number, number])[] => {
   const steps = Math.max(1, Math.ceil(lengthOf(line) / SAMPLE_M));
@@ -295,11 +301,18 @@ export const planMeshes = (plan: FloorPlan): PlanMeshes => {
   // Safety lines around machines. Where the areas of two machines meet, one line runs around both.
   for (const s of spaces) {
     const own = zones.get(s.id) ?? [];
+    if (own.length === 0) continue;
+    const room = region(s);
+    const edges = room.flatMap((ring) => ring.map((a, i): Segment => [a, ring[(i + 1) % ring.length] ?? a]));
     for (const zone of own) {
+      const others = own.filter((o) => o !== zone && meet(o.outline, zone.outline, 0));
       for (const [i, a] of zone.outline.entries()) {
         const line: Segment = [a, zone.outline[(i + 1) % 4] ?? a];
-        const free = (p: Point) => own.every((o) => o === zone || !contains([o.outline], p))
-          && ([[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]] as const).every(([dx, dy]) => contains(region(s), [p[0] + dx, p[1] + dy]));
+        // Most lines run far from the walls, and then all of their points lie on the same side.
+        const beside = edges.some((e) => meet(e, line, 0.21));
+        if (!beside && !contains(room, a)) continue;
+        const free = (p: Point) => others.every((o) => !contains([o.outline], p))
+          && (!beside || ([[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]] as const).every(([dx, dy]) => contains(room, [p[0] + dx, p[1] + dy])));
         for (const [p, q] of stretches(line, free)) floors.flat([band([mix(...line, p), mix(...line, q)], SAFETY_M.width)], 0.004, 'safety');
       }
     }

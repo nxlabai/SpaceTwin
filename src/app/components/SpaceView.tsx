@@ -252,7 +252,7 @@ export function SpaceView({ plan, paths, picture, label, lang, picked, onPick, o
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(event) => { event.preventDefault(); }} onKeyDown={keys}
         >
           {renderer ? null : <text x={width / 2} y={height / 2} fontSize={16}>{t.making}</text>}
-          {renderer && names ? <SeenNames plan={plan} paths={paths} lang={lang} selected={picked} camera={camera} width={width} height={height} size={NAME_PX + 2} /> : null}
+          {renderer && names ? <SeenNames plan={plan} paths={paths} lang={lang} selected={picked} camera={camera} cutM={now.stand.cutM} width={width} height={height} size={NAME_PX + 2} /> : null}
           {seen ? <circle className="mark" cx={seen.x} cy={seen.y} r={13} /> : null}
         </svg>
       </div>

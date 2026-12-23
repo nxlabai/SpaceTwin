@@ -1,4 +1,5 @@
 import type { Point } from '../core/geometry.ts';
+import { viewer } from './camera.ts';
 import type { Camera, Seen } from './camera.ts';
 
 /** Rough width of a text in units of its size: Korean letters are square, Latin ones a little over half as wide. */
@@ -67,4 +68,28 @@ export const roomSeen = ({ azimuthDeg, elevationDeg }: Camera, { pxPerM }: Seen,
   const [s, c] = [Math.abs(Math.sin((azimuthDeg * Math.PI) / 180)), Math.abs(Math.cos((azimuthDeg * Math.PI) / 180))];
   const reach = (alongX: number, alongY: number) => Math.min(alongX < 1e-6 ? Infinity : widthM / alongX, alongY < 1e-6 ? Infinity : heightM / alongY);
   return { width: reach(c, s) * pxPerM, height: reach(s, c) * Math.sin((elevationDeg * Math.PI) / 180) * pxPerM };
+};
+
+/** How far below the cut of a wall in front a name has to end, in metres. */
+const CLEAR_M = 0.6;
+/**
+ * Height at which a name over the middle of a room is not in front of the wall between the room and the viewer. In a
+ * wide room that is the floor, in a narrow one the opening above its walls.
+ */
+export const nameHeight = (camera: Camera, [x, y]: Point, rings: readonly (readonly Point[])[], cutM: number): number => {
+  const { place, direction } = viewer(camera);
+  const [dx, dy] = direction ? [place[0], place[1]] : [place[0] - x, place[1] - y];
+  const level = Math.hypot(dx, dy);
+  if (level < 1e-6) return 0;
+  const [ux, uy] = [dx / level, dy / level];
+  const ways = rings.flatMap((ring) => ring.flatMap(([ax, ay], i): number[] => {
+    const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
+    const across = ux * (by - ay) - uy * (bx - ax);
+    if (Math.abs(across) < 1e-9) return [];
+    const way = ((ax - x) * (by - ay) - (ay - y) * (bx - ax)) / across;
+    const on = ((ax - x) * uy - (ay - y) * ux) / across;
+    return way > 0 && on >= 0 && on <= 1 ? [way] : [];
+  }));
+  if (ways.length === 0) return 0;
+  return Math.min(cutM, Math.max(0, cutM + CLEAR_M - (Math.min(...ways) * place[2]) / level));
 };

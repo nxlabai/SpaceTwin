@@ -140,12 +140,19 @@ export const addRoom = (draft: Draft, outline: readonly Point[], thicknessM: num
   const ring = outline.map(at).filter((p, i, all) => distance(p, all[(i + 1) % all.length] ?? p) > 0.01);
   if (ring.length < 3 || outlineIssues(ring).length > 0 || polygonAreaM2(ring) < MIN_AREA_M2 || widthOf([ring]) < MIN_WIDTH_M + thicknessM) throw new EditError('too-small');
   const before = draft.plan;
+  // At a corner a wall goes on to the far face of the one it meets, so that no notch is left on the outside. A thinner
+  // wall that stands there already has a room behind it.
+  const reachAt = (corner: Point, [a, b]: readonly [Point, Point]): number => {
+    const [dx, dy, length] = [b[0] - a[0], b[1] - a[1], distance(a, b)];
+    const met = before.walls.filter(({ status, axisM: [p, q], thicknessM: { value } }) => status !== 'rejected' && distanceTo(segment(p, q), corner) <= value / 2 + 0.01
+      && Math.abs(dx * (q[1] - p[1]) - dy * (q[0] - p[0])) > 0.1 * length * distance(p, q));
+    return met.length > 0 ? Math.max(...met.map((w) => w.thicknessM.value / 2)) : thicknessM / 2;
+  };
   const lines = pairs(ring, true).flatMap(([a, b]) => {
     const length = distance(a, b);
     const on = (t: number): Point => [a[0] + ((b[0] - a[0]) * t) / length, a[1] + ((b[1] - a[1]) * t) / length];
-    // At the corners walls reach over each other, so that no notch is left on the outside.
     return withoutWall(draft, [a, b]).filter(([s, t]) => t - s > Math.max(0.05, thicknessM / 2 + 0.01))
-      .map(([s, t]): readonly [Point, Point] => [on(s < 1e-6 ? -thicknessM / 2 : s), on(t > length - 1e-6 ? length + thicknessM / 2 : t)]);
+      .map(([s, t]): readonly [Point, Point] => [on(s < 1e-6 ? -reachAt(a, [a, b]) : s), on(t > length - 1e-6 ? length + reachAt(b, [a, b]) : t)]);
   });
   if (lines.length > 0) placeWalls(draft, lines, thicknessM, 0);
   const pieces = freeFloor(draft.plan, ring);

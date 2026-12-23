@@ -20,14 +20,20 @@ export const perimeterM = (points: readonly Point[]): number =>
     return sum + Math.hypot(nx - x, ny - y);
   }, 0);
 
-/** Whether a point lies in a shape and in none of its holes. */
-export const contains = (region: Region, [x, y]: Point): boolean => {
+/** Whether a point lies in a shape and in none of its holes. Asked for a great many points, so it makes no lists. */
+export const contains = (region: Region, point: Point): boolean => {
+  const x = point[0];
+  const y = point[1];
   let inside = false;
   for (const ring of region) {
-    for (let i = 0; i < ring.length; i += 1) {
-      const [ax, ay] = ring[i] ?? [0, 0];
-      const [bx, by] = ring[(i + 1) % ring.length] ?? [0, 0];
-      if ((ay <= y) !== (by <= y) && x < ax + ((bx - ax) * (y - ay)) / (by - ay)) inside = !inside;
+    let a = ring[0];
+    if (!a) continue;
+    for (let i = ring.length - 1; i >= 0; i -= 1) {
+      // From the last corner to the first one, and so on back.
+      const from = ring[i];
+      if (!from) continue;
+      if ((from[1] <= y) !== (a[1] <= y) && x < from[0] + ((a[0] - from[0]) * (y - from[1])) / (a[1] - from[1])) inside = !inside;
+      a = from;
     }
   }
   return inside;

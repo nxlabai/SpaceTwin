@@ -6,7 +6,7 @@ import { FINISHES, WALL_FINISHES, floorLooks, roomFinish, wallFinish } from '../
 import type { WallFinish } from '../../scene/finishes.ts';
 import { projector } from '../../scene/camera.ts';
 import type { Camera } from '../../scene/camera.ts';
-import { placeLabels, roomSeen, textWidth } from '../../scene/labels.ts';
+import { nameHeight, placeLabels, roomSeen, textWidth } from '../../scene/labels.ts';
 import type { LabelRequest } from '../../scene/labels.ts';
 import type { PlanPaths } from '../../scene/plan-paths.ts';
 import type { Look } from '../../scene/plan-renderer.ts';
@@ -100,14 +100,17 @@ export function PlanNames(props: NamesProps) {
 const LABEL_M = 2.1;
 interface SeenProps extends NamesProps {
   readonly camera: Camera;
+  readonly cutM: number;
   readonly width: number;
   readonly height: number;
 }
 /** Names over the building seen from the side. */
-export function SeenNames({ camera, width, height, ...props }: SeenProps) {
+export function SeenNames({ camera, cutM, width, height, ...props }: SeenProps) {
   const project = projector(camera, width, height);
-  return useLabels(props, ({ label, labelWidthM, heightM }) => {
-    const seen = project([label[0], label[1], 0]);
+  const { plan } = props;
+  const rings = useMemo(() => new Map(plan.spaces.map((s) => [s.id, [s.outlineM, ...s.holesM ?? []]])), [plan]);
+  return useLabels(props, ({ id, label, labelWidthM, heightM }) => {
+    const seen = project([label[0], label[1], nameHeight(camera, label, rings.get(id) ?? [], cutM)]);
     if (!seen || seen.x < 0 || seen.x > width || seen.y < 0 || seen.y > height) return null;
     const room = roomSeen(camera, seen, labelWidthM, heightM);
     return { at: [seen.x, -seen.y], widthM: room.width, heightM: room.height };

@@ -97,7 +97,7 @@ SpaceTwin/
 ├─ public/                    정적 파일
 ├─ schemas/                   JSON Schema (npm run schemas로 생성)
 ├─ src/
-│  ├─ core/                   화면과 무관한 계산
+│  ├─ core/                   화면과 무관한 계산, 물품 목록(catalogue.ts)
 │  │  ├─ schema/              데이터 규격과 검증      현재 있음
 │  │  ├─ engine/              물질·열·수분 수지       STEP 04
 │  │  ├─ control/             제어 후보와 예측        STEP 07
@@ -110,11 +110,11 @@ SpaceTwin/
 │  │  ├─ edits/               수정 명령, 작업 파일, 다시 불러오기 현재 있음
 │  │  └─ derive/              FloorPlan → Building    STEP 03-G
 │  ├─ scene/                  FloorPlan → SVG 도형, 재질 평면도와 3D 시점(Three.js) 현재 있음
-│  ├─ presets/                예시 평면               현재 있음 (아파트 등은 STEP 03-F)
+│  ├─ presets/                예시 공장, 예시 아파트, 빈 평면 현재 있음
 │  ├─ runtime/                도면 워커, 파일 열기    현재 있음 (실행기, 저장소는 STEP 04, 06)
 │  ├─ adapters/               파일, API, MQTT         STEP 09, 10
 │  └─ app/                    메뉴 11개, 화면 틀      현재 있음
-│     └─ review/              평면 검토와 수정        현재 있음
+│     └─ review/              평면 검토, 수정, 그리기 현재 있음
 ├─ tests/                     Vitest
 ├─ tools/                     생성 스크립트
 │  └─ cad/                    DWG 변환, 검사, 인식(Node) 현재 있음
@@ -170,6 +170,7 @@ SpaceTwin/
 | 메뉴의 이름, 상태, 예정 기능을 `src/app/modules.ts` 한 곳에 둠 | 메뉴, 대시보드, 각 화면의 표시가 서로 어긋나지 않음 | 단계를 마칠 때마다 이 파일을 갱신해야 함 |
 | 수정을 값이 아니라 명령으로 저장 | 개정 도면이나 바뀐 규칙에도 같은 수정을 다시 적용할 수 있음 | 도면에 맞지 않게 된 수정을 보관하고 알려야 함 |
 | 화면에서는 규격(`core/schema`)의 타입만 사용 | Zod를 첫 화면에서 받지 않음 | 파일을 불러올 때는 검증 코드를 따로 받아야 함 |
+| 물품 모양을 윤곽과 종류로 만듦(`core/item-model.ts`) | 도면에서 읽은 물품과 목록에서 고른 물품을 같은 방법으로 그림. 외부 모델의 라이선스가 필요 없음 | 특정 제품의 모양은 나타내지 못함 |
 | 엔진 직접 구현 | 재사용할 JavaScript 다중 구역 엔진을 간단한 검색에서는 찾지 못함. CONTAM 엔진은 네이티브 코드 | CONTAM과 비교 검증이 필요 |
 | 후진 오일러법 | 유량 수지가 맞으면 시간 간격과 무관하게 농도가 음수가 되지 않음([MODEL.md](MODEL.md)) | 1차 정확도이므로 시간 간격 수렴 시험이 필요 |
 | Zod를 규격의 원본으로 사용 | 타입, 실행 중 검증, JSON Schema를 한 곳에서 만듦 | 교차 검증 규칙은 JSON Schema에 표현되지 않음 |

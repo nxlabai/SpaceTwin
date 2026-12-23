@@ -24,8 +24,8 @@ export const LOWEST_DEG = 15;
 export const HIGHEST_DEG = 90;
 /** Half of the field of view, as a tangent: 32 degrees from top to bottom, which hardly distorts. */
 const TAN = Math.tan((16 * Math.PI) / 180);
-/** Highest thing in a picture. */
-const TALL_M = 3;
+/** Highest thing in a picture. The target lies on the floor, so there has to be room for it above the middle. */
+const TALL_M = 2.7;
 const MARGIN = 1.03;
 
 const dot = (a: Place, b: Place): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -104,8 +104,8 @@ export const wholeSpan = ({ minX, minY, maxX, maxY }: Bounds, aspect: number, el
   const across = Math.hypot(maxX - minX, maxY - minY);
   const tilt = (elevationDeg * Math.PI) / 180;
   const [sin, cos] = [Math.sin(tilt), Math.cos(tilt)];
-  if (parallel) return Math.max(across / aspect, across * sin + TALL_M * cos) * MARGIN;
+  if (parallel) return Math.max(across / aspect, across * sin + 2 * TALL_M * cos) * MARGIN;
   // What lies nearer than the target appears larger, by its distance along the view over that of the target.
   const near = TAN * cos;
-  return (Math.max(across * Math.hypot(1 / aspect, near), across * (sin + near)) + 2 * TALL_M * Math.max(cos / 2, TAN * sin)) * MARGIN;
+  return (Math.max(across * Math.hypot(1 / aspect, near), across * (sin + near)) + 2 * TALL_M * Math.max(cos, TAN * sin)) * MARGIN;
 };

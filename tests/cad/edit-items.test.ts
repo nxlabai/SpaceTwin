@@ -71,6 +71,10 @@ describe('finishes', () => {
     expect(next.walls).toEqual(plan.walls);
     expect(named(next, '생산홀').floorFinish).toEqual(named(plan, '생산홀').floorFinish);
     expect(named(edit(next, { type: 'finish', part: 'walls', targets: [id], finish: null }), '생산홀')).not.toHaveProperty('wallFinish');
+    // Both parts of a divided room keep them.
+    const [x, y] = middle(plan, '생산홀');
+    const divided = edit(next, { type: 'split', target: id, lineM: [[x, y], [x, y + 1]] });
+    expect(divided.spaces.filter((s) => roomFinish(s) === 'panel')).toHaveLength(2);
   });
 
   it('that are there already, or of nothing, are refused', () => {
@@ -216,6 +220,17 @@ describe('drawing without a drawing', () => {
     expect(third.spaces).toHaveLength(2);
     expect(third.spaces.map(spaceAreaM2).reduce((a, b) => a + b)).toBeLessThan(3.8 * 2.8);
     expect(Math.min(...third.spaces.map(spaceAreaM2))).toBeCloseTo(1.35 * 1.35, 6);
+  });
+
+  it('a wall on the far side of a thin one leaves the room behind it alone', () => {
+    const thin = edit(blank, { type: 'add-room', outlineM: [[0, 0], [4, 0], [4, 3], [0, 3]], thicknessM: 0.1 });
+    const next = edit(thin, { type: 'add-room', outlineM: [[4, 1], [7, 1], [7, 3], [4, 3]], thicknessM: 0.2 });
+    // Its walls end at the face of the thin wall towards that room.
+    expect(next.walls[4]!.axisM[0]).toEqual([3.95, 1]);
+    expect(next.spaces[0]!.outlineM).toHaveLength(4);
+    expect(spaceAreaM2(next.spaces[0]!)).toBeCloseTo(3.9 * 2.9, 6);
+    const wall = edit(thin, { type: 'add-wall', lineM: [[4, 1.5], [7, 1.5]], thicknessM: 0.2 });
+    expect(wall.spaces[0]!.outlineM).toEqual(thin.spaces[0]!.outlineM);
   });
 
   it('refuses what is no room and what is there already', () => {

@@ -14,6 +14,7 @@ English: [README.md](README.md)
 - 다른 시스템을 위한 JSON Schema (`schemas/`)
 - 재질, 가구, 그림자가 있는 2D 평면도와 돌려 볼 수 있는 3D 공간, Isometric 화면 (`src/scene`). 재질과 높이는 추정으로 표시함
 - 메뉴 11개의 화면 틀과 대시보드 (한국어, 영어). 처음에는 가상의 공장 평면을 보여 줌
+- 가구, 설비, 조명, 재질을 고치고 도면 없이 방을 그리는 기능. 예시 아파트와 빈 평면에서 시작할 수 있음 (`src/core/catalogue.ts`, `src/presets`)
 - 브라우저에서 DXF를 열어 인식 결과를 검토하고 고치는 화면. 수정은 파일로 저장하고 개정 도면에 이어받을 수 있음 (`src/app/review`, `src/cad/edits`)
 
 ## 문서

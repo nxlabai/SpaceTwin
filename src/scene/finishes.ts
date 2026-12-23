@@ -12,10 +12,10 @@ export type Finish = (typeof FINISHES)[number];
 /** What walls can be covered with. Glass is a wall of its own kind, but the user chooses it in the same place. */
 export const WALL_FINISHES = ['paint', 'panel', 'concrete', 'wood', 'tile', 'glass'] as const;
 export type WallFinish = (typeof WALL_FINISHES)[number];
-/** Drawings hardly ever name it. Without a choice of the user walls are painted white, as in the reference picture. */
 /** What covers the walls of a room, as seen from inside. Null: each wall shows its own surface. Glass is a wall, not a cover. */
 export const roomFinish = ({ wallFinish: chosen }: Pick<FloorPlan['spaces'][number], 'wallFinish'>): Exclude<WallFinish, 'glass'> | null =>
   WALL_FINISHES.find((f): f is Exclude<WallFinish, 'glass'> => f !== 'glass' && f === chosen?.value) ?? null;
+/** Drawings hardly ever name it. Without a choice of the user walls are painted white, as in the reference picture. */
 export const wallFinish = ({ finish }: Pick<FloorPlan['walls'][number], 'finish'>): WallFinish => WALL_FINISHES.find((f) => f === finish.value) ?? 'paint';
 
 /** Material that stands for a use where the drawing names none. */

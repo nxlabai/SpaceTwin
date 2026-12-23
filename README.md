@@ -14,6 +14,7 @@ A research platform for environmental digital twins. It is being built to comput
 - JSON Schema files for other systems (`schemas/`)
 - A 2D plan with materials, furniture and shadows, a 3D view that can be turned, and an isometric view (`src/scene`). Materials and heights are marked as estimates
 - The page frame with all 11 menus and a dashboard (Korean and English). It starts with an invented factory
+- Editing of furniture, machines, lamps and surfaces, and drawing rooms without a CAD file. You can start from an example apartment or an empty plan (`src/core/catalogue.ts`, `src/presets`)
 - A page that opens a DXF in the browser to review and correct what was recognised. Corrections are saved to a file and carried over to a revised drawing (`src/app/review`, `src/cad/edits`)
 
 ## Documents (in Korean)
