@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { toCsv } from '../../tools/cad/common.ts';
 import { convertDwg } from '../../tools/cad/convert.ts';
 import { inspectDxf } from '../../tools/cad/inspect.ts';
+import { recognizeDxf } from '../../tools/cad/recognize.ts';
+import { floorPlanSchema } from '../../src/core/schema/index.ts';
+import { STYLE_A, office } from './plan-builder.ts';
 
 const FIXTURE = fileURLToPath(new URL('../fixtures/cad/plan-r2000-cp949.dxf', import.meta.url));
 const folder = () => mkdtempSync(join(tmpdir(), 'spacetwin-'));
@@ -82,4 +85,32 @@ it('writes the inventories of a drawing', async () => {
 
 it('writes CSV cells that no spreadsheet runs as a formula', () => {
   expect(toCsv(['a'], [['=1+1'], ['@REV'], ['x,"y"'], [-1]])).toBe('\uFEFFa\r\n\'=1+1\r\n\'@REV\r\n"x,""y"""\r\n-1\r\n');
+});
+
+describe('recognition', () => {
+  const profile = (dir: string) => {
+    const path = join(dir, 'profile.json');
+    writeFileSync(path, JSON.stringify({ id: 'mine', labels: { number: '^[A-Z]\\d{1,3}$' } }));
+    return path;
+  };
+
+  it('writes a valid plan, lists and a preview', async () => {
+    const dir = folder();
+    writeFileSync(join(dir, 'plan.dxf'), office(STYLE_A).build());
+    const report = await recognizeDxf(join(dir, 'plan.dxf'), join(dir, 'out'), { profile: profile(dir) });
+    expect(report).toMatchObject({ profile: 'mine', spaces: 7, named: 7, openings: { door: 7, window: 4 }, items: { furniture: 3, equipment: 1 }, review: {}, boundaries: { total: 1, matched: 1 } });
+    expect(readdirSync(join(dir, 'out')).sort()).toEqual(['boundaries.csv', 'floor-plan.json', 'preview.svg', 'recognition.json', 'review.csv', 'spaces.csv']);
+    const plan = floorPlanSchema.parse(JSON.parse(readFileSync(join(dir, 'out', 'floor-plan.json'), 'utf8')));
+    expect(plan.source).toMatchObject({ format: 'dxf', profileId: 'mine' });
+    expect(readFileSync(join(dir, 'out', 'spaces.csv'), 'utf8')).toContain('L01-B1,B1,작업장,,37.28,,4.5,cad');
+    expect(readFileSync(join(dir, 'out', 'preview.svg'), 'utf8')).toMatch(/^<svg [^>]+>[\s\S]*회의실[\s\S]*<\/svg>\n$/);
+  });
+
+  it('keeps the identity of the DWG that was converted', async () => {
+    const dir = folder();
+    writeFileSync(join(dir, 'drawing.dxf'), office(STYLE_A).build());
+    writeFileSync(join(dir, 'conversion.json'), JSON.stringify({ source: { version: 'AC1015', sha256: 'b'.repeat(64) }, converter: { name: 'LibreDWG', version: '0.15' } }));
+    await recognizeDxf(join(dir, 'drawing.dxf'), dir);
+    expect(JSON.parse(readFileSync(join(dir, 'floor-plan.json'), 'utf8'))).toMatchObject({ source: { format: 'dwg', version: 'AC1015', sha256: 'b'.repeat(64), converter: { name: 'LibreDWG' } } });
+  });
 });

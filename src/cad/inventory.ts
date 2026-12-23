@@ -64,7 +64,8 @@ const hash = (text: string): string => {
 /** Coordinates that differ by less than this do not make a different shape. */
 const SHAPE_STEP_M = 1e-4;
 
-export const summariseBlocks = (drawing: CadDrawing, flat: FlatDrawing): BlockSummary[] => {
+/** Returns a function that gives the shape hash of a block by its key. */
+export const blockShapes = (drawing: CadDrawing): (key: string) => string => {
   const perUnit = (drawing.metresPerUnit ?? 0.001) / SHAPE_STEP_M;
   const shapes = new Map<string, string>();
 
@@ -95,7 +96,11 @@ export const summariseBlocks = (drawing: CadDrawing, flat: FlatDrawing): BlockSu
     shapes.set(key, result);
     return result;
   };
+  return shapeOf;
+};
 
+export const summariseBlocks = (drawing: CadDrawing, flat: FlatDrawing): BlockSummary[] => {
+  const shapeOf = blockShapes(drawing);
   const placements = new Map<string, number>();
   // The picture of a dimension and the arrowheads in it are not objects of the plan. Parents come before children.
   const annotation: boolean[] = [];

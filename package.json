@@ -17,7 +17,8 @@
     "test:coverage": "vitest run --coverage",
     "schemas": "node tools/generate-schemas.ts",
     "cad:convert": "node tools/cad/convert.ts",
-    "cad:inspect": "node tools/cad/inspect.ts"
+    "cad:inspect": "node tools/cad/inspect.ts",
+    "cad:recognize": "node tools/cad/recognize.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
