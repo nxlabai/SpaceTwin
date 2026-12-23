@@ -3,8 +3,9 @@ import { areaWithHolesM2, sharedAreaM2 } from '../geometry.ts';
 import type { Point } from '../geometry.ts';
 import {
   OUTDOOR, idSchema, nonNegative, outlineIssues, outlineSchema, outlineSlackM2, pointSchema, positionSchema, positive, quantitySchema,
-  semverSchema, timestampSchema,
+  semverSchema,
 } from './common.ts';
+import { editSchema } from './edits.ts';
 
 /** English names are optional: most drawings carry Korean names only. */
 const planLabelSchema = z.strictObject({ ko: z.string().min(1), en: z.string().min(1).optional() });
@@ -121,16 +122,6 @@ const itemSchema = element({
 
 const planSensorSchema = element({ spaceId: idSchema, quantities: z.array(quantitySchema).min(1), positionM: positionSchema });
 
-/** One change by the user. The log is applied again when a revised drawing is imported. */
-const editSchema = z.strictObject({
-  id: idSchema,
-  at: timestampSchema,
-  target: idSchema,
-  action: z.enum(['create', 'update', 'delete']),
-  before: z.json().optional(),
-  after: z.json().optional(),
-});
-
 /** One storey as drawn: what the 2D and 3D views show and what physical zones are derived from. */
 export const floorPlanSchema = z.strictObject({
   schemaVersion: semverSchema,
@@ -146,6 +137,7 @@ export const floorPlanSchema = z.strictObject({
   virtualBoundaries: z.array(virtualBoundarySchema),
   items: z.array(itemSchema),
   sensors: z.array(planSensorSchema),
+  /** Already contained in the elements above. */
   edits: z.array(editSchema),
 }).superRefine((plan, ctx) => {
   const issue = (message: string, path: PropertyKey[]) => ctx.addIssue({ code: 'custom', message, path });
@@ -153,7 +145,7 @@ export const floorPlanSchema = z.strictObject({
 
   const groups = ['spaces', 'walls', 'columns', 'openings', 'virtualBoundaries', 'items', 'sensors'] as const;
   const seen = new Set<string>([OUTDOOR]);
-  const retired = new Set(plan.edits.filter((e) => e.action === 'delete').map((e) => e.target));
+  const retired = new Set(plan.edits.flatMap((e) => e.deleted));
   for (const group of groups) {
     plan[group].forEach(({ id }, i) => {
       if (seen.has(id)) issue(id === OUTDOOR ? '"outdoor" is reserved' : `duplicate id: ${id}`, [group, i, 'id']);

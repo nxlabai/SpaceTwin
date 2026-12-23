@@ -22,7 +22,7 @@ export function SpacePanel({ plan, lang, selected, onSelect }: Props) {
       <div className="field">
         <label htmlFor={id}>{t.pickSpace}</label>
         <select id={id} value={selected} onChange={(e) => { onSelect(e.currentTarget.value); }}>
-          {plan.spaces.map((s) => <option key={s.id} value={s.id}>{nameIn(s.name, lang)}</option>)}
+          {plan.spaces.filter((s) => s.status !== 'rejected').map((s) => <option key={s.id} value={s.id}>{nameIn(s.name, lang)}</option>)}
         </select>
       </div>
       <dl className="figures">

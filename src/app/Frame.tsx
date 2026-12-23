@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { EXAMPLE_PLAN } from '../presets/index.ts';
+import { areaWithHolesM2 } from '../core/geometry.ts';
+import type { FloorPlan } from '../core/schema/index.ts';
 import { REPOSITORY } from './components/DocLinks.tsx';
 import { StatusLabel } from './components/StatusLabel.tsx';
 import type { Lang } from './lang.ts';
@@ -7,11 +8,12 @@ import { MODULES, type ModuleId } from './modules.ts';
 import { ModulePage } from './pages/ModulePage.tsx';
 import { OverviewPage } from './pages/OverviewPage.tsx';
 import { SpatialPage } from './pages/SpatialPage.tsx';
+import { useProject } from './project.ts';
 import { hrefOf } from './router.ts';
 import { TEXT } from './text.ts';
 
 const focusTitle = () => { document.querySelector('h1')?.focus(); };
-const LARGEST = EXAMPLE_PLAN.spaces.find((s) => s.name.en === 'Production hall') ?? EXAMPLE_PLAN.spaces[0];
+const largestOf = (spaces: FloorPlan['spaces']) => spaces.map((s) => ({ id: s.id, area: areaWithHolesM2(s.outlineM, s.holesM) })).sort((a, b) => b.area - a.area)[0]?.id ?? '';
 
 interface Props {
   readonly page: ModuleId | null;
@@ -26,9 +28,13 @@ export function Frame({ page, lang, onLang }: Props) {
   // Holds the page on which the menu was opened: going to another page closes it.
   const [menuOn, setMenuOn] = useState<ModuleId | null | undefined>(undefined);
   const open = menuOn !== undefined && menuOn === page;
-  const [selected, setSelected] = useState(LARGEST?.id ?? '');
+  const project = useProject();
+  const [chosen, setChosen] = useState('');
+  // A change of the plan can take the chosen space away.
+  const spaces = project.plan.spaces.filter((s) => s.status !== 'rejected');
+  const selected = spaces.some((s) => s.id === chosen) ? chosen : largestOf(spaces);
   const module = MODULES.find((m) => m.id === page);
-  const planProps = { lang, plan: EXAMPLE_PLAN, selected, onSelect: setSelected };
+  const planProps = { lang, project, selected, onSelect: setChosen };
 
   return (
     <div className="frame" onKeyDown={(e) => {

@@ -46,8 +46,6 @@ interface Text {
   readonly layer: Readonly<Record<'openings' | 'items' | 'names', string>>;
   readonly legend: Readonly<Record<'door' | 'window' | 'shutter' | 'boundary', string>>;
   readonly zoom: string;
-  readonly zoomHint: string;
-  readonly spaces: string;
   readonly name: string;
 }
 
@@ -90,8 +88,6 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     layer: { openings: '문과 창', items: '가구와 설비', names: '공간 이름' },
     legend: { door: '문', window: '창', shutter: '셔터', boundary: '벽 없이 나눈 경계' },
     zoom: '확대',
-    zoomHint: '선택한 공간을 중심으로 확대합니다.',
-    spaces: '공간 목록',
     name: '이름',
   },
   en: {
@@ -132,8 +128,6 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
     layer: { openings: 'Doors and windows', items: 'Furniture and equipment', names: 'Space names' },
     legend: { door: 'Door', window: 'Window', shutter: 'Shutter', boundary: 'Boundary without a wall' },
     zoom: 'Zoom',
-    zoomHint: 'Zooms in on the selected space.',
-    spaces: 'Spaces',
     name: 'Name',
   },
 };

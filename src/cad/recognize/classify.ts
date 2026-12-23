@@ -24,13 +24,14 @@ export class Source {
   readonly shapes: readonly (Category | null)[];
   readonly placements: readonly (Category | null)[];
   readonly definition: (placement: number) => string;
-  readonly #layers: readonly (Category | null)[];
+  /** Category that the rules give each layer. */
+  readonly layers: readonly (Category | null)[];
 
   constructor(drawing: CadDrawing, flat: FlatDrawing, cleaned: CleanResult, profile: Profile) {
     [this.drawing, this.flat, this.profile] = [drawing, flat, profile];
     this.metresPerUnit = drawing.metresPerUnit ?? 0.001;
     const rules = profile.layers.map((r) => ({ match: new RegExp(r.match, 'iu'), reference: new RegExp(r.reference ?? '', 'iu'), category: r.category }));
-    this.#layers = drawing.layers.map(({ name }) => {
+    this.layers = drawing.layers.map(({ name }) => {
       const short = shortLayerName(name);
       const prefix = name.slice(0, name.length - short.length);
       return rules.find((r) => r.match.test(short) && r.reference.test(prefix))?.category ?? null;
@@ -45,10 +46,10 @@ export class Source {
     flat.placements.forEach((p, i) => {
       const own = p.entity.type !== 'INSERT' ? 'ignore' : decided.size > 0 ? decided.get(this.definition(i)) : undefined;
       fixed.push(fixed[p.parent] ?? own);
-      placements.push(fixed[i] ?? this.#layers[p.layer] ?? placements[p.parent] ?? null);
+      placements.push(fixed[i] ?? this.layers[p.layer] ?? placements[p.parent] ?? null);
     });
     this.placements = placements;
-    const of = (layer: number, placement: number) => fixed[placement] ?? this.#layers[layer] ?? placements[placement] ?? null;
+    const of = (layer: number, placement: number) => fixed[placement] ?? this.layers[layer] ?? placements[placement] ?? null;
     this.shapes = Array.from(flat.shapeLayer, (layer, i) => (cleaned.usable[i] === 1 ? of(layer, flat.shapePlacement[i] ?? -1) : 'ignore'));
     this.textCategory = (i) => {
       const t = flat.texts[i];

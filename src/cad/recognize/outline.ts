@@ -1,8 +1,8 @@
 import { perimeterM, polygonAreaM2 } from '../../core/geometry.ts';
 import type { Point } from '../../core/geometry.ts';
-import { outlineIssues } from '../../core/schema/common.ts';
+import { outlineIssues } from '../../core/outline.ts';
 import type { Grid } from './grid.ts';
-import { distance, distanceTo, grow, lengthOf } from './segments.ts';
+import { distance, distanceTo, grow, lengthOf, offLine, tidy } from './segments.ts';
 import type { Segment, SegmentIndex } from './segments.ts';
 
 interface Run {
@@ -13,7 +13,6 @@ interface Run {
   to: number;
 }
 
-const offLine = (s: Segment, [x, y]: Point): number => Math.abs((x - s.x1) * (s.y2 - s.y1) - (y - s.y1) * (s.x2 - s.x1)) / (lengthOf(s) || 1);
 const sameLine = (a: Segment | null, b: Segment | null): boolean => {
   if (!a || !b || a === b) return a === b;
   const [long, short] = lengthOf(a) >= lengthOf(b) ? [a, b] : [b, a];
@@ -31,22 +30,6 @@ const crossing = (a: Segment, b: Segment): { readonly at: Point; readonly sine: 
   if (sine < 0.02) return null;
   const t = ((b.x1 - a.x1) * by - (b.y1 - a.y1) * bx) / cross;
   return { at: [a.x1 + t * ax, a.y1 + t * ay], sine };
-};
-
-/** Drops repeated corners, corners on a straight line and lines that run out and back. */
-const tidy = (points: readonly Point[]): Point[] => {
-  let list = [...points];
-  for (let before = -1; before !== list.length && list.length > 2;) {
-    before = list.length;
-    list = list.filter((p, i) => distance(p, list[(i + 1) % list.length] ?? p) > 0.0002);
-    for (let i = 0; i < list.length && list.length > 3;) {
-      const [a, b, c] = [list[(i + list.length - 1) % list.length], list[i], list[(i + 1) % list.length]];
-      const base = a && c && distance(a, c) > 0.0002 ? offLine({ x1: a[0], y1: a[1], x2: c[0], y2: c[1], shape: -1 }, b ?? a) : 0;
-      if (base < 0.0002) list.splice(i, 1);
-      else i += 1;
-    }
-  }
-  return list;
 };
 
 /**

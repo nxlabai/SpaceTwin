@@ -28,6 +28,25 @@ export const nearestOn = (s: Segment, [x, y]: Point): Point => {
 export const distance = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const distanceTo = (s: Segment, p: Point): number => distance(nearestOn(s, p), p);
 
+/** Distance from the line through a segment. */
+export const offLine = (s: Segment, [x, y]: Point): number => Math.abs((x - s.x1) * (s.y2 - s.y1) - (y - s.y1) * (s.x2 - s.x1)) / (lengthOf(s) || 1);
+
+/** Drops repeated corners, corners on a straight line and lines that run out and back. */
+export const tidy = (points: readonly Point[]): Point[] => {
+  let list = [...points];
+  for (let before = -1; before !== list.length && list.length > 2;) {
+    before = list.length;
+    list = list.filter((p, i) => distance(p, list[(i + 1) % list.length] ?? p) > 0.0002);
+    for (let i = 0; i < list.length && list.length > 3;) {
+      const [a, b, c] = [list[(i + list.length - 1) % list.length], list[i], list[(i + 1) % list.length]];
+      const base = a && c && distance(a, c) > 0.0002 ? offLine({ x1: a[0], y1: a[1], x2: c[0], y2: c[1], shape: -1 }, b ?? a) : 0;
+      if (base < 0.0002) list.splice(i, 1);
+      else i += 1;
+    }
+  }
+  return list;
+};
+
 /** Finds the segments near a place without looking at all of them. */
 export class SegmentIndex {
   readonly segments: readonly Segment[];

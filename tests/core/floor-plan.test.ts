@@ -40,7 +40,7 @@ describe('floor plan schema', () => {
     ['an opening into one space only', { ...p, openings: p.openings.map((o) => ({ ...o, joins: ['L01-A101', 'L01-A101'] })) }, 'must join two different spaces'],
     ['an item in no space', { ...p, items: p.items.map((i) => ({ ...i, spaceId: 'L01-X' })) }, 'unknown space: L01-X'],
     ['a sensor in no space', { ...p, sensors: p.sensors.map((s) => ({ ...s, spaceId: 'L01-X' })) }, 'unknown space: L01-X'],
-    ['a deleted id that is used again', { ...p, edits: [{ ...p.edits[0], action: 'delete', target: 'W1' }] }, 'id was deleted and cannot be used again: W1'],
+    ['a deleted id that is used again', { ...p, edits: [{ ...p.edits[0], deleted: ['W1'] }] }, 'id was deleted and cannot be used again: W1'],
     ['a source without a transform', { ...p, transform: undefined }, 'source and transform belong together'],
   ])('rejects %s', (_, input, message) => { expect(messages(input)).toContain(message); });
 

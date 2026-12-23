@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { labelSpot } from '../../src/core/geometry.ts';
 import type { Point } from '../../src/core/geometry.ts';
-import { bandPath, labelSpot, planPaths, viewBoxAt } from '../../src/scene/plan-paths.ts';
+import { bandPath, planPaths, viewBoxAt } from '../../src/scene/plan-paths.ts';
 import { smallPlan } from '../fixtures/small-plan.ts';
 
 describe('planPaths', () => {

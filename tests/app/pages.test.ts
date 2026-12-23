@@ -6,7 +6,9 @@ import { Frame } from '../../src/app/Frame.tsx';
 import { nameIn } from '../../src/app/lang.ts';
 import { DOCS, MODULES, type ModuleId } from '../../src/app/modules.ts';
 import { hrefOf, pageOf } from '../../src/app/router.ts';
+import { ElementPanel } from '../../src/app/review/ElementPanel.tsx';
 import { SHOWN_QUANTITIES, TEXT } from '../../src/app/text.ts';
+import { EXAMPLE } from '../../src/presets/index.ts';
 
 const LANGS = ['ko', 'en'] as const;
 const render = (page: ModuleId | null, lang: (typeof LANGS)[number]) => renderToStaticMarkup(createElement(Frame, { page, lang, onLang: () => undefined }));
@@ -54,17 +56,20 @@ describe.each(LANGS)('pages in %s', (lang) => {
   });
 
   it('marks estimated heights and says that the example is invented', () => {
-    const main = mainOf(render('spatial', lang));
-    expect(main).toContain(`<span class="basis assumed">${t.basis.assumed}</span>`);
-    expect(main).toContain(`<span class="basis cad">${t.basis.cad}</span>`);
-    expect(main).toContain(t.planCaption);
+    const panel = (id: string) => renderToStaticMarkup(createElement(ElementPanel, { plan: EXAMPLE.base, lang, picked: [id], onPick: () => undefined, onEdit: () => undefined }));
+    for (const basis of ['assumed', 'cad'] as const) {
+      const space = EXAMPLE.base.spaces.find((s) => s.ceilingHeightM.basis === basis);
+      expect(panel(space?.id ?? '')).toContain(`<span class="basis ${basis}">${t.basis[basis]}</span>`);
+    }
+    expect(mainOf(render('spatial', lang))).toContain(t.planCaption);
   });
 });
 
 describe('contents', () => {
   it('has both languages and no Korean in the English pages', () => {
     for (const m of MODULES) {
-      const main = mainOf(render(m.id, 'en'));
+      // The field for the Korean name holds a Korean name.
+      const main = mainOf(render(m.id, 'en')).replace(/ value="[^"]*"/g, '');
       expect(main, m.id).not.toMatch(/[가-힣]/);
       for (const label of [m.name, m.purpose, ...m.now, ...m.next, ...(m.limit ? [m.limit] : [])]) expect(label.ko).toMatch(/[가-힣]|HumanTwin/);
     }

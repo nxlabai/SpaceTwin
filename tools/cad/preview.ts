@@ -1,8 +1,8 @@
+import { labelSpot } from '../../src/core/geometry.ts';
 import type { Point } from '../../src/core/geometry.ts';
 import { spaceAreaM2 } from '../../src/core/schema/index.ts';
 import type { FloorPlan } from '../../src/core/schema/index.ts';
 import type { ReviewItem } from '../../src/cad/recognize/recognize.ts';
-import { labelSpot } from '../../src/scene/plan-paths.ts';
 
 const escape = (text: string): string => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 const FILLS = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#ede9fe', '#cffafe', '#ffedd5', '#e2e8f0'];

@@ -1,3 +1,4 @@
+import { labelSpot } from '../core/geometry.ts';
 import type { Point } from '../core/geometry.ts';
 import type { FloorPlan } from '../core/schema/index.ts';
 
@@ -21,22 +22,6 @@ const itemPath = ({ positionM: [x, y], rotationDeg, widthM, depthM }: FloorPlan[
   const angle = (rotationDeg * Math.PI) / 180;
   const [dx, dy] = [(Math.cos(angle) * widthM) / 2, (Math.sin(angle) * widthM) / 2];
   return bandPath([[x - dx, y - dy], [x + dx, y + dy]], depthM);
-};
-
-/** Middle of the longest free stretch halfway up, so that the label of an L-shaped room lies inside it. `widthM` is the length of that stretch. */
-export const labelSpot = (rings: readonly (readonly Point[])[]): { readonly at: Point; readonly widthM: number } => {
-  const ys = (rings[0] ?? []).map((p) => p[1]);
-  const y = (Math.min(...ys) + Math.max(...ys)) / 2 + 1e-4;
-  const xs = rings.flatMap((ring) => ring.flatMap(([ax, ay], i): number[] => {
-    const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
-    return (ay <= y) === (by <= y) ? [] : [ax + ((bx - ax) * (y - ay)) / (by - ay)];
-  })).sort((a, b) => a - b);
-  let best: readonly [number, number] = [xs[0] ?? 0, xs[1] ?? xs[0] ?? 0];
-  for (let i = 0; i + 1 < xs.length; i += 2) {
-    const [a, b] = [xs[i] ?? 0, xs[i + 1] ?? 0];
-    if (b - a > best[1] - best[0]) best = [a, b];
-  }
-  return { at: [(best[0] + best[1]) / 2, y], widthM: best[1] - best[0] };
 };
 
 export interface Bounds {
@@ -96,6 +81,34 @@ export interface ViewBox {
   readonly width: number;
   readonly height: number;
 }
+
+/** Lines looked at to find where a drawing is. */
+const SAMPLE = 20_000;
+/** Share of the lines on each side that may lie far away, such as a forgotten line at the origin. */
+const STRAY_SHARE = 0.005;
+/** How many times larger a drawing must be with its stray lines for them to be left out. */
+const STRAY_FACTOR = 1.5;
+
+/** Where the lines of a drawing are, given as x1 y1 x2 y2 for each, without the few that lie far from the rest. */
+export const linesBounds = (lines: Float32Array): Bounds | null => {
+  const step = 4 * Math.max(1, Math.ceil(lines.length / 4 / SAMPLE));
+  const range = (offset: number): [number, number] => {
+    const values: number[] = [];
+    let [min, max] = [Infinity, -Infinity];
+    for (let i = offset; i < lines.length; i += 2) {
+      min = Math.min(min, lines[i] ?? min);
+      max = Math.max(max, lines[i] ?? max);
+      if (i % step < 4) values.push(lines[i] ?? 0);
+    }
+    values.sort((a, b) => a - b);
+    const stray = Math.floor(values.length * STRAY_SHARE);
+    const [low, high] = [values[stray] ?? min, values[values.length - 1 - stray] ?? max];
+    return max - min > (high - low) * STRAY_FACTOR && high > low ? [low, high] : [min, max];
+  };
+  if (lines.length < 4) return null;
+  const [[minX, maxX], [minY, maxY]] = [range(0), range(1)];
+  return { minX, minY, maxX, maxY };
+};
 
 /** Part of the plan to show, in SVG coordinates. Zoomed in, it is centred on `at` but never leaves the plan. */
 export const viewBoxAt = (bounds: Bounds, margin: number, zoom = 1, at?: Point): ViewBox => {

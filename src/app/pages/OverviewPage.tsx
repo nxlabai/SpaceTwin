@@ -7,7 +7,8 @@ import { hrefOf } from '../router.ts';
 import { SHOWN_QUANTITIES, TEXT } from '../text.ts';
 import type { PlanPageProps } from './props.ts';
 
-export function OverviewPage({ module: m, lang, plan, selected, onSelect }: PlanPageProps) {
+export function OverviewPage({ module: m, lang, project, selected, onSelect }: PlanPageProps) {
+  const { plan } = project;
   const t = TEXT[lang];
   return (
     <>
@@ -19,8 +20,8 @@ export function OverviewPage({ module: m, lang, plan, selected, onSelect }: Plan
       </header>
       <div className="with-panel">
         <figure>
-          <PlanView plan={plan} label={t.planLabel} lang={lang} selected={selected} onSelect={onSelect} />
-          <figcaption>{t.planCaption}</figcaption>
+          <PlanView plan={plan} label={project.name ?? t.planLabel} lang={lang} selected={selected} onSelect={onSelect} />
+          {project.name === null ? <figcaption>{t.planCaption}</figcaption> : null}
           <PlanLegend plan={plan} lang={lang} />
         </figure>
         <SpacePanel plan={plan} lang={lang} selected={selected} onSelect={onSelect} />

@@ -53,7 +53,10 @@ export interface ReviewItem {
 
 /** How well a space covers an area the designer outlined. */
 export interface BoundaryMatch {
+  readonly outlineM: readonly Point[];
   readonly areaM2: number;
+  /** Free floor inside the outline, also outside of every space. */
+  readonly freeM2: number;
   readonly at: Point;
   readonly spaceId: string | null;
   /** Agreement of the free floor, 0 to 1. */
@@ -64,6 +67,10 @@ export interface Recognition {
   readonly plan: FloorPlan;
   readonly review: readonly ReviewItem[];
   readonly boundaries: readonly BoundaryMatch[];
+  /** What the drawing says about its rooms. Names the parts when a space is divided later. */
+  readonly tags: readonly RoomTag[];
+  /** The drawing with a meaning for each shape. */
+  readonly source: Source;
   readonly counts: {
     readonly tags: number;
     readonly singleLineWalls: number;
@@ -80,7 +87,12 @@ export interface RecognizeOptions {
   readonly level?: { readonly id: string; readonly name: string; readonly elevationM: number };
   /** Raster step. Only the search uses it; areas follow the drawn lines. */
   readonly cellM?: number;
+  /** Origin of the plan in drawing metres. Given for a revised drawing, so that places keep their coordinates. */
+  readonly originM?: Point;
+  /** Called before each part of the work. */
+  readonly onStage?: (stage: Stage) => void;
 }
+export type Stage = 'walls' | 'spaces' | 'outlines';
 
 const DEFECT_M = 1e-5;
 /** Free-standing objects smaller than this do not become holes in a room. */
@@ -117,11 +129,13 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
   const unit = drawing.metresPerUnit ?? 0.001;
   const source = new Source(drawing, flat, clean(flat, DEFECT_M / unit), profile);
   const drawn = segmentPoints(source.segments('wall'));
-  if (drawn.length > 0) source.origin = [Math.floor(boxOf(drawn)[0]), Math.floor(boxOf(drawn)[1])];
+  if (options.originM) source.origin = options.originM;
+  else if (drawn.length > 0) source.origin = [Math.floor(boxOf(drawn)[0]), Math.floor(boxOf(drawn)[1])];
   const review: ReviewItem[] = [];
   const pathOf = (shape: number) => sourcePath(flat, flat.shapePlacement[shape] ?? -1, source.entity(shape)?.handle ?? '');
 
   // Walls, columns and openings.
+  options.onStage?.('walls');
   const walls = source.segments('wall');
   const columns = findColumns(source);
   const columnLines = columns.flatMap((c) => c.outline.map((p, i) => segment(p, c.outline[(i + 1) % c.outline.length] ?? p, c.shapes[0])));
@@ -146,6 +160,7 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
   const barriers = [...fixed, ...edges(bodies), ...gaps];
 
   // Rooms. Named rooms that run into each other or outside are divided at their necks, then everything is searched again.
+  options.onStage?.('spaces');
   const tags = findTags(source);
   const box = grow(boxOf(barriers.length > 0 ? segmentPoints(barriers) : [[0, 0]]), 1);
   const search = (cuts: readonly Segment[]): Regions => {
@@ -163,7 +178,7 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
     return map;
   };
   const index = new SegmentIndex(barriers);
-  const cuts: { readonly line: Segment; readonly leak: boolean }[] = [];
+  const cuts: Segment[] = [];
   let regions = search([]);
   let named = tagsByRegion(regions);
   // Regions that no cut has changed do not need another look.
@@ -180,16 +195,17 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
         if (neck.widthM > profile.limitsM.neck + 2 * cell) continue;
         const line = cutAt(neck, index);
         if (!line || distance([line.x1, line.y1], [line.x2, line.y2]) > profile.limitsM.neck) continue;
-        cuts.push({ line, leak: neck.between.includes(-1) });
+        cuts.push(line);
       }
     }
     if (cuts.length === before) break;
-    regions = search(cuts.map((c) => c.line));
+    regions = search(cuts);
     named = tagsByRegion(regions);
   }
 
   // Outlines on the drawn lines.
-  const lines = new SegmentIndex([...barriers, ...cuts.map((c) => c.line)]);
+  options.onStage?.('outlines');
+  const lines = new SegmentIndex([...barriers, ...cuts]);
   interface Found { readonly label: number; readonly outline: Outline; readonly tags: readonly RoomTag[]; readonly centre: Point }
   const found: Found[] = [];
   let smallAreas = 0;
@@ -340,7 +356,7 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
   }
 
   const virtualBoundaries: FloorPlan['virtualBoundaries'] = [];
-  for (const { line, leak } of cuts) {
+  for (const line of cuts) {
     const [mid, length] = [middleOf(line), distance([line.x1, line.y1], [line.x2, line.y2])];
     const [nx, ny] = [(-(line.y2 - line.y1) / length) * 0.12, ((line.x2 - line.x1) / length) * 0.12];
     const [left, right] = [beside([[mid[0] + nx, mid[1] + ny]]), beside([[mid[0] - nx, mid[1] - ny]])];
@@ -348,7 +364,7 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
     if (!left || !right || left === right || length <= profile.limitsM.snap) continue;
     const id = `V${String(virtualBoundaries.length + 1).padStart(4, '0')}`;
     virtualBoundaries.push({ id, status: 'auto', lineM: [at([line.x1, line.y1]), at([line.x2, line.y2])], joins: [left, right] });
-    review.push({ code: leak ? 'leak' : 'divided', at: at(mid), target: id, metres: round(length) });
+    review.push({ code: left === OUTDOOR || right === OUTDOOR ? 'leak' : 'divided', at: at(mid), target: id, metres: round(length) });
   }
 
   const items: FloorPlan['items'] = [];
@@ -382,11 +398,11 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
     const shares = regions.within(corners);
     const free = [...shares.values()].reduce((a, b) => a + b, 0);
     const best = [...shares].map(([label, shared]) => ({ label, f1: (2 * shared) / (free + regions.areaM2(label)) })).filter((s) => !regions.outside.has(s.label)).sort((a, b) => b.f1 - a.f1)[0];
-    return { areaM2, at: at(centre), spaceId: best ? idOf.get(best.label) ?? null : null, f1: best?.f1 ?? 0 };
+    return { outlineM: corners.map(at), areaM2, freeM2: free, at: at(centre), spaceId: best ? idOf.get(best.label) ?? null : null, f1: best?.f1 ?? 0 };
   });
 
   return {
-    plan, review, boundaries,
-    counts: { tags: tags.length, singleLineWalls, closedGaps: gaps.length + cuts.filter((c) => lengthOf(c.line) <= profile.limitsM.snap).length, smallAreas, shapesWithoutCategory: source.shapes.filter((c) => c === null).length },
+    plan, review, boundaries, tags, source,
+    counts: { tags: tags.length, singleLineWalls, closedGaps: gaps.length + cuts.filter((c) => lengthOf(c) <= profile.limitsM.snap).length, smallAreas, shapesWithoutCategory: source.shapes.filter((c) => c === null).length },
   };
 };

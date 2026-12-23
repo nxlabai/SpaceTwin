@@ -17,31 +17,100 @@ const MAX_CELLS = 1_500_000;
 /** A leader can end this far from the free floor, on a wall line. */
 const SEED_REACH_M = 0.5;
 
+type Runs = ReturnType<Regions['runs']>;
+/** Part of the raster in fine cells: from the first column and row up to, not including, the last. */
+type Crop = readonly [left: number, low: number, right: number, high: number];
+
+const stepFor = ([left, low, right, high]: Crop): number => Math.max(1, Math.ceil(Math.sqrt(((right - left) * (high - low)) / MAX_CELLS)));
+
 /**
  * Floods a region from all seeds at once, widest places first. Where two floods meet first is the
  * neck between them. Returns the necks that hold all seeds together, not every pair.
+ *
+ * Large regions are flooded in large steps, which close narrow passages. A room that seems closed then is
+ * looked at again on its own in small steps: the finest raster of a whole site would need gigabytes.
  */
 export const findNecks = (regions: Regions, label: number, seeds: readonly Point[]): Neck[] => {
   const runs = regions.runs(label);
-  const box = { left: Infinity, right: 0, low: Infinity, high: 0 };
+  const box: [number, number, number, number] = [Infinity, Infinity, 0, 0];
   for (const r of runs) {
-    box.left = Math.min(box.left, r.from);
-    box.right = Math.max(box.right, r.to);
-    box.low = Math.min(box.low, r.row);
-    box.high = Math.max(box.high, r.row + 1);
+    box[0] = Math.min(box[0], r.from);
+    box[1] = Math.min(box[1], r.row);
+    box[2] = Math.max(box[2], r.to);
+    box[3] = Math.max(box[3], r.row + 1);
   }
   const outside = regions.outside.has(label);
-  let step = Math.max(1, Math.ceil(Math.sqrt(((box.right - box.left) * (box.high - box.low)) / MAX_CELLS)));
-  for (;;) {
-    const necks = flood(regions, runs, [box.left, box.low, box.right, box.high], step, seeds, outside);
-    // Large steps close narrow passages. Look closer when that separates the seeds.
-    if (step === 1 || necks.length >= seeds.length - (outside ? 0 : 1)) return necks;
-    step = Math.floor(step / 2);
+  const all = seeds.map((_, i) => i);
+  const step = stepFor(box);
+  const first = flood(regions, runs, box, step, seeds, all, outside);
+  const necks = [...first.necks];
+  if (step === 1) return necks;
+
+  // -1, the outside, is kept behind the last seed.
+  const slot = (seed: number) => (seed < 0 ? seeds.length : seed);
+  const groups = new Groups(seeds.length + 1);
+  for (const n of necks) groups.join(slot(n.between[0]), slot(n.between[1]));
+  const fine = regions.grid.cell;
+  /** Rooms that no neck joins to the rest yet, the largest left out: something must be the rest. */
+  const separate = () => {
+    const members = new Map<number, number[]>();
+    for (const i of [...all, ...(outside ? [seeds.length] : [])]) members.set(groups.find(i), [...members.get(groups.find(i)) ?? [], i]);
+    const list = [...members.values()].map((own) => {
+      const crop: [number, number, number, number] = [Infinity, Infinity, 0, 0];
+      for (const i of own) {
+        const reached = first.reached.get(i);
+        if (!reached) continue;
+        crop[0] = Math.min(crop[0], reached[0]);
+        crop[1] = Math.min(crop[1], reached[1]);
+        crop[2] = Math.max(crop[2], reached[2]);
+        crop[3] = Math.max(crop[3], reached[3]);
+      }
+      return { own, crop, size: own.includes(seeds.length) ? Infinity : Math.max(0, crop[2] - crop[0]) * Math.max(0, crop[3] - crop[1]) };
+    });
+    return list.sort((p, q) => q.size - p.size).slice(1);
+  };
+  for (let progress = true; progress;) {
+    progress = false;
+    for (const { own, crop, size } of separate()) {
+      // Another neck of this round may have joined the room already.
+      const root = groups.find(own[0] ?? 0);
+      if (own.some((i) => groups.find(i) !== root) || [...all, ...(outside ? [seeds.length] : [])].some((i) => groups.find(i) === root && !own.includes(i))) continue;
+      const middle = seeds[own[0] ?? 0] ?? [0, 0];
+      const [cx, cy] = [Math.floor((middle[0] - regions.grid.x0) / fine), Math.floor((middle[1] - regions.grid.y0) / fine)];
+      // Cells beside a wall belong to no large cell, so the room reaches a little farther than its flood. A room smaller than one large cell has none.
+      const margin = 3 * step + Math.ceil(SEED_REACH_M / fine);
+      const from = size > 0 ? crop : [cx, cy, cx + 1, cy + 1] as const;
+      const around: Crop = [Math.max(box[0], from[0] - margin), Math.max(box[1], from[1] - margin), Math.min(box[2], from[2] + margin), Math.min(box[3], from[3] + margin)];
+      const inside = runs.flatMap((r) => (r.row < around[1] || r.row >= around[3] || r.to <= around[0] || r.from >= around[2] ? []
+        : [{ row: r.row, from: Math.max(r.from, around[0]), to: Math.min(r.to, around[2]) }]));
+      for (let small = Math.min(Math.floor(step / 2), stepFor(around)) || 1; ; small = Math.floor(small / 2)) {
+        const neck = flood(regions, inside, around, small, seeds, own.filter((i) => i < seeds.length), true).necks.find((n) => n.between.includes(-1));
+        if (neck) {
+          const beyond = first.ownerNear(neck.at, own);
+          const other = beyond ?? (outside ? -1 : all.find((i) => !own.includes(i)) ?? -1);
+          necks.push({ ...neck, between: [Math.max(...neck.between), other] });
+          groups.join(own[0] ?? 0, slot(other));
+          progress = true;
+          break;
+        }
+        if (small === 1) break;
+      }
+    }
   }
+  return necks;
 };
 
-type Runs = ReturnType<Regions['runs']>;
-const flood = (regions: Regions, runs: Runs, [left, low, right, high]: readonly [number, number, number, number], step: number, seeds: readonly Point[], outside: boolean): Neck[] => {
+interface Flood {
+  readonly necks: readonly Neck[];
+  /** Fine cells around what each seed reached. */
+  readonly reached: ReadonlyMap<number, Crop>;
+  /** Seed whose flood is next to a place, other than some seeds. */
+  readonly ownerNear: (at: Point, without: readonly number[]) => number | null;
+}
+
+/** With `open`, the edge of the raster is no barrier but a seed of its own, reported as -1. */
+const flood = (regions: Regions, runs: Runs, [left, low, right, high]: Crop, step: number, allSeeds: readonly Point[], used: readonly number[], open: boolean): Flood => {
+  const seeds = used.map((i) => allSeeds[i] ?? [0, 0] as Point);
   const fine = regions.grid;
   const cell = fine.cell * step;
   const [x0, y0] = [fine.x0 + left * fine.cell, fine.y0 + low * fine.cell];
@@ -56,11 +125,11 @@ const flood = (regions: Regions, runs: Runs, [left, low, right, high]: readonly 
       free[y + x] = (free[y + x] ?? 0) + Math.min(r.to, (x + 1) * step + left) - Math.max(r.from, x * step + left);
     }
   }
-  /** Distance to the nearest barrier in cells, 0 on barriers. Outside, the edge of the raster is no barrier. */
+  /** Distance to the nearest barrier in cells, 0 on barriers. */
   const room = Float32Array.from(free, (n) => (n === step * step ? 1e6 : 0));
   const relax = (i: number, x: number, y: number, dx: number, dy: number) => {
     if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h) {
-      if (!outside) room[i] = 1;
+      if (!open) room[i] = 1;
       return;
     }
     room[i] = Math.min(room[i] ?? 0, (room[i + dy * w + dx] ?? 0) + (dx !== 0 && dy !== 0 ? Math.SQRT2 : 1));
@@ -117,7 +186,7 @@ const flood = (regions: Regions, runs: Runs, [left, low, right, high]: readonly 
     }
     if (best >= 0) push(best, width(best), k + 1);
   });
-  if (outside) {
+  if (open) {
     for (let i = 0; i < w * h; i += 1) {
       const [x, y] = [i % w, Math.floor(i / w)];
       if ((x === 0 || y === 0 || x === w - 1 || y === h - 1) && (room[i] ?? 0) > 0 && owner[i] === 0) push(i, width(i), seeds.length + 1);
@@ -146,12 +215,36 @@ const flood = (regions: Regions, runs: Runs, [left, low, right, high]: readonly 
     }
   }
   const groups = new Groups(seeds.length + 2);
-  return [...meetings.values()].sort((p, q) => q.value - p.value).flatMap((m): Neck[] => {
+  const nameOf = (k: number) => used[k - 1] ?? -1;
+  const necks = [...meetings.values()].sort((p, q) => q.value - p.value).flatMap((m): Neck[] => {
     if (groups.find(m.a) === groups.find(m.b)) return [];
     groups.join(m.a, m.b);
-    const index = (k: number) => (k === seeds.length + 1 ? -1 : k - 1);
-    return [{ between: [index(m.a), index(m.b)], at: centre(m.cell), widthM: 2 * m.value * cell }];
+    return [{ between: [nameOf(m.a), nameOf(m.b)], at: centre(m.cell), widthM: 2 * m.value * cell }];
   });
+  const boxes = used.map((): [number, number, number, number] => [Infinity, Infinity, 0, 0]);
+  for (let i = 0; i < w * h; i += 1) {
+    const mine = boxes[(owner[i] ?? 0) - 1];
+    if (!mine) continue;
+    const [x, y] = [left + (i % w) * step, low + Math.floor(i / w) * step];
+    mine[0] = Math.min(mine[0], x);
+    mine[1] = Math.min(mine[1], y);
+    mine[2] = Math.max(mine[2], x + step);
+    mine[3] = Math.max(mine[3], y + step);
+  }
+  const ownerNear = ([x, y]: Point, without: readonly number[]): number | null => {
+    const [cx, cy] = [Math.floor((x - x0) / cell), Math.floor((y - y0) / cell)];
+    let [best, near]: [number | null, number] = [null, Infinity];
+    for (let dy = -4; dy <= 4; dy += 1) {
+      for (let dx = -4; dx <= 4; dx += 1) {
+        if (cx + dx < 0 || cx + dx >= w || cy + dy < 0 || cy + dy >= h) continue;
+        const k = owner[(cy + dy) * w + cx + dx] ?? 0;
+        if (k === 0 || without.includes(nameOf(k)) || dx * dx + dy * dy >= near) continue;
+        [best, near] = [nameOf(k), dx * dx + dy * dy];
+      }
+    }
+    return best;
+  };
+  return { necks, reached: new Map(used.flatMap((seed, i) => (boxes[i] && boxes[i][2] > 0 ? [[seed, boxes[i]] as const] : []))), ownerNear };
 };
 
 /** Shortest line from barrier to barrier through a neck. */

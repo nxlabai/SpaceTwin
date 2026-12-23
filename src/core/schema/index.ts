@@ -2,6 +2,8 @@ export * from './building.ts';
 export * from './calibration.ts';
 export { OUTDOOR, QUANTITY_UNITS, provenanceSchema, quantitySchema } from './common.ts';
 export type { Provenance, Quantity } from './common.ts';
+export { editCommandSchema, editSchema } from './edits.ts';
+export type { Edit, EditCommand } from './edits.ts';
 export * from './experiment.ts';
 export * from './floor-plan.ts';
 export * from './humantwin.ts';

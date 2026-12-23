@@ -20,6 +20,35 @@ export const perimeterM = (points: readonly Point[]): number =>
     return sum + Math.hypot(nx - x, ny - y);
   }, 0);
 
+/** Whether a point lies in a shape and in none of its holes. */
+export const contains = (region: Region, [x, y]: Point): boolean => {
+  let inside = false;
+  for (const ring of region) {
+    for (let i = 0; i < ring.length; i += 1) {
+      const [ax, ay] = ring[i] ?? [0, 0];
+      const [bx, by] = ring[(i + 1) % ring.length] ?? [0, 0];
+      if ((ay <= y) !== (by <= y) && x < ax + ((bx - ax) * (y - ay)) / (by - ay)) inside = !inside;
+    }
+  }
+  return inside;
+};
+
+/** Middle of the longest free stretch halfway up, so that the label of an L-shaped room lies inside it. `widthM` is the length of that stretch. */
+export const labelSpot = (rings: readonly (readonly Point[])[]): { readonly at: Point; readonly widthM: number } => {
+  const ys = (rings[0] ?? []).map((p) => p[1]);
+  const y = (Math.min(...ys) + Math.max(...ys)) / 2 + 1e-4;
+  const xs = rings.flatMap((ring) => ring.flatMap(([ax, ay], i): number[] => {
+    const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
+    return (ay <= y) === (by <= y) ? [] : [ax + ((bx - ax) * (y - ay)) / (by - ay)];
+  })).sort((a, b) => a - b);
+  let best: readonly [number, number] = [xs[0] ?? 0, xs[1] ?? xs[0] ?? 0];
+  for (let i = 0; i + 1 < xs.length; i += 2) {
+    const [a, b] = [xs[i] ?? 0, xs[i + 1] ?? 0];
+    if (b - a > best[1] - best[0]) best = [a, b];
+  }
+  return { at: [(best[0] + best[1]) / 2, y], widthM: best[1] - best[0] };
+};
+
 type Edge = readonly [x1: number, y1: number, x2: number, y2: number];
 /** Region bounded by an outline and its holes, filled by the even-odd rule. */
 export type Region = readonly (readonly Point[])[];

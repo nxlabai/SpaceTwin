@@ -38,5 +38,8 @@ export const smallPlan: FloorPlan = {
     positionM: [1, 1, 0], rotationDeg: 90, mirrored: false, widthM: 0.6, depthM: 0.6, heightM: assumed(0.9),
   }],
   sensors: [{ id: 'S1', status: 'confirmed', spaceId: 'L01-A101', quantities: ['temperature', 'co2'], positionM: [3, 2, 1.1] }],
-  edits: [{ id: 'E1', at: '2027-01-01T09:00:00+09:00', target: 'V1', action: 'create', after: { lineM: [[8, 0], [8, 4]] } }],
+  edits: [{
+    id: 'E0001', at: '2027-01-01T09:00:00+09:00', command: { type: 'split', target: 'L01-A102', lineM: [[8, 0], [8, 4]] },
+    created: [{ id: 'V1', atM: [8, 2] }, { id: 'L01-A102', atM: [7, 2] }], deleted: ['L01-S007'],
+  }],
 };

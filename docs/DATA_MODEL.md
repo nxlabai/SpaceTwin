@@ -1,6 +1,6 @@
 # 데이터 구조
 
-원본은 `src/core/schema/`의 Zod 정의입니다. TypeScript 타입과 `schemas/*.schema.json`은 여기서 만들어집니다(`npm run schemas`). 규격 버전은 0.2.0이며 0.1.0 파일도 읽습니다.
+원본은 `src/core/schema/`의 Zod 정의입니다. TypeScript 타입과 `schemas/*.schema.json`은 여기서 만들어집니다(`npm run schemas`). 규격 버전은 0.3.0이며 이전 파일도 읽습니다. 다만 수정 기록(`edits`)이 있는 0.2.0 평면은 읽지 못합니다.
 
 ## 1. 관계
 
@@ -135,7 +135,7 @@ type Sourced<T> =
 | `virtualBoundaries` | 개방형 공간을 나누는 선 | 물리 변환에서 큰 공기 교환이 있는 개구부가 됨 |
 | `items` | 분류, 모델, 위치, 회전, 크기 | 같은 CAD 블록은 같은 `definitionId` |
 | `sensors` | 위치, 물리량, 설치 높이 | `Building.sensors`로 그대로 전달 |
-| `edits` | 대상, 작업, 이전 값, 새 값, 시각 | 다시 불러올 때 재적용 |
+| `edits` | 시각, 명령, 만든 요소의 ID와 위치, 지운 ID | 다시 불러올 때 같은 순서로 재적용([CAD_PIPELINE.md](CAD_PIPELINE.md) 7절) |
 
 모든 요소에 `status`(`auto`, `confirmed`, `edited`, `rejected`)가 있습니다. 실명은 `ko`가 필수이고, `en`이 없으면 화면에 `ko`를 표시합니다. 도면에 영어 실명이 없는 경우가 많기 때문입니다.
 
@@ -171,3 +171,18 @@ type Sourced<T> =
 | `opening.kind`에 `open` | 가상 경계를 문이나 누기로 기록하지 않기 위함 |
 | `Zone.levelId` | 여러 층 |
 | 구역 150개 건물의 시험 | 첫 실증 대상의 규모 |
+
+### 6.6 0.3.0에서 바뀐 수정 기록
+
+0.2.0의 수정 기록은 바뀐 값을 적었습니다. 0.3.0은 사용자가 한 일을 명령으로 적습니다. 도면을 다시 읽으면 값은 달라져도 "이 선으로 나눈다"는 뜻은 그대로 적용할 수 있기 때문입니다. 0.2.0에는 수정 기능이 없었으므로 옮길 기록은 없습니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `status`, `describe` | 확인·제외, 실번호·실명·용도·천장고 |
+| `split`, `merge`, `group`, `ungroup` | 공간 나누기, 합치기, 한 구역으로 묶기, 풀기 |
+| `fit`, `add-space` | 설계자 경계에 맞추기, 윤곽으로 공간 추가 |
+| `add-wall`, `remove-wall`, `add-opening`, `remove-opening` | 벽과 개구부 |
+| `classify` | 같은 블록 전체의 분류 |
+| `dismiss` | 확인할 곳을 이대로 두기 |
+
+작업 파일(`*.spacetwin.json`)의 규격은 `src/cad/edits/project-file.ts`에 있습니다. 다른 시스템과 주고받는 규격이 아니므로 `schemas/`에는 넣지 않습니다.

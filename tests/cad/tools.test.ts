@@ -8,7 +8,7 @@ import { convertDwg } from '../../tools/cad/convert.ts';
 import { inspectDxf } from '../../tools/cad/inspect.ts';
 import { recognizeDxf } from '../../tools/cad/recognize.ts';
 import { floorPlanSchema } from '../../src/core/schema/index.ts';
-import { STYLE_A, office } from './plan-builder.ts';
+import { PROFILE_B, STYLE_A, STYLE_B, factory, office } from './plan-builder.ts';
 
 const FIXTURE = fileURLToPath(new URL('../fixtures/cad/plan-r2000-cp949.dxf', import.meta.url));
 const folder = () => mkdtempSync(join(tmpdir(), 'spacetwin-'));
@@ -99,11 +99,30 @@ describe('recognition', () => {
     writeFileSync(join(dir, 'plan.dxf'), office(STYLE_A).build());
     const report = await recognizeDxf(join(dir, 'plan.dxf'), join(dir, 'out'), { profile: profile(dir) });
     expect(report).toMatchObject({ profile: 'mine', spaces: 7, named: 7, openings: { door: 7, window: 4 }, items: { furniture: 3, equipment: 1 }, review: {}, boundaries: { total: 1, matched: 1 } });
-    expect(readdirSync(join(dir, 'out')).sort()).toEqual(['boundaries.csv', 'floor-plan.json', 'preview.svg', 'recognition.json', 'review.csv', 'spaces.csv']);
+    expect(readdirSync(join(dir, 'out')).sort()).toEqual(['boundaries.csv', 'floor-plan.json', 'preview.svg', 'project.spacetwin.json', 'recognition.json', 'review.csv', 'spaces.csv']);
     const plan = floorPlanSchema.parse(JSON.parse(readFileSync(join(dir, 'out', 'floor-plan.json'), 'utf8')));
     expect(plan.source).toMatchObject({ format: 'dxf', profileId: 'mine' });
     expect(readFileSync(join(dir, 'out', 'spaces.csv'), 'utf8')).toContain('L01-B1,B1,작업장,,37.28,,4.5,cad');
     expect(readFileSync(join(dir, 'out', 'preview.svg'), 'utf8')).toMatch(/^<svg [^>]+>[\s\S]*회의실[\s\S]*<\/svg>\n$/);
+  });
+
+  it('follows the areas of the designer and makes earlier changes again', async () => {
+    const dir = folder();
+    const rules = join(dir, 'rules.json');
+    writeFileSync(rules, JSON.stringify({ id: 'zones', layers: [...PROFILE_B.layers, { match: '^T-ZONE', category: 'boundary' }] }));
+    const drawing = factory(STYLE_B);
+    for (const [x0, y0, x1, y1] of [[25.05, 16.05, 32, 23.85], [32, 16.05, 39.85, 23.85], [25.05, 10.05, 39.85, 16.05]] as const) {
+      drawing.polyline([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 'T-ZONE');
+    }
+    writeFileSync(join(dir, 'plan.dxf'), drawing.build());
+    expect((await recognizeDxf(join(dir, 'plan.dxf'), dir, { profile: rules })).boundaries).toEqual({ total: 3, matched: 0 });
+    const fitted = await recognizeDxf(join(dir, 'plan.dxf'), dir, { profile: rules, fit: true });
+    expect(fitted).toMatchObject({ boundaries: { total: 3, matched: 3 }, edits: 2, conflicts: [] });
+    const before = readFileSync(join(dir, 'floor-plan.json'), 'utf8');
+    // The project file brings its rules and changes along.
+    const again = await recognizeDxf(join(dir, 'plan.dxf'), join(dir, 'again'), { project: join(dir, 'project.spacetwin.json') });
+    expect(again).toMatchObject({ profile: 'zones', boundaries: { matched: 3 }, edits: 2, conflicts: [], spacesSinceProject: {} });
+    expect(readFileSync(join(dir, 'again', 'floor-plan.json'), 'utf8')).toBe(before);
   });
 
   it('keeps the identity of the DWG that was converted', async () => {
