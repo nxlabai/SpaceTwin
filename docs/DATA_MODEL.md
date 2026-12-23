@@ -1,6 +1,6 @@
 # 데이터 구조
 
-원본은 `src/core/schema/`의 Zod 정의입니다. TypeScript 타입과 `schemas/*.schema.json`은 여기서 만들어집니다(`npm run schemas`). 규격 버전은 0.1.0입니다.
+원본은 `src/core/schema/`의 Zod 정의입니다. TypeScript 타입과 `schemas/*.schema.json`은 여기서 만들어집니다(`npm run schemas`). 규격 버전은 0.1.0입니다. 6절의 `FloorPlan`은 STEP 01-B의 설계안이며 아직 코드에 없습니다.
 
 ## 1. 관계
 
@@ -76,3 +76,100 @@ erDiagram
 ## 5. JSON Schema의 범위
 
 `schemas/`의 파일은 다른 시스템이 형식을 확인하는 데 씁니다. 구역 참조, 구간 겹침, PM10 ≥ PM2.5 같은 교차 규칙은 담기지 않으므로 SpaceTwin은 불러올 때 항상 TypeScript 검증을 거칩니다.
+
+## 6. FloorPlan (설계안, 0.2.0)
+
+CAD에서 만들거나 사용자가 직접 그린 한 층의 공간 모델입니다. 화면은 `FloorPlan`을, 물리 엔진은 여기서 변환한 `Building`을 씁니다.
+
+```mermaid
+erDiagram
+  FLOOR_PLAN ||--|| CAD_SOURCE : "출처"
+  FLOOR_PLAN ||--|{ SPACE : "포함"
+  FLOOR_PLAN ||--o{ WALL : "포함"
+  FLOOR_PLAN ||--o{ COLUMN : "포함"
+  FLOOR_PLAN ||--o{ PLAN_OPENING : "포함"
+  FLOOR_PLAN ||--o{ VIRTUAL_BOUNDARY : "포함"
+  FLOOR_PLAN ||--o{ ITEM : "가구, 위생기구, 설비, 조명"
+  FLOOR_PLAN ||--o{ PLAN_SENSOR : "가상 센서"
+  FLOOR_PLAN ||--o{ EDIT : "수정 기록"
+  PLAN_OPENING }o--|| WALL : "벽 안"
+  PLAN_OPENING }o--|{ SPACE : "연결"
+  VIRTUAL_BOUNDARY }o--|{ SPACE : "나눔"
+  ITEM }o--|| SPACE : "놓임"
+  SPACE ||--o| ZONE : "같은 ID"
+```
+
+### 6.1 값의 근거
+
+도면에서 읽은 값과 추정값이 섞이지 않도록, 불확실할 수 있는 값은 모두 근거와 함께 저장합니다.
+
+```ts
+type Sourced<T> = {
+  value: T;
+  basis: 'cad' | 'user' | 'assumed';
+  /** basis가 cad일 때 필수: 삽입 블록부터 객체까지의 핸들 경로 */
+  sourceRef?: string[];
+  /** basis가 assumed일 때 필수: 추정에 쓴 규칙 */
+  rule?: string;
+};
+```
+
+| 값 | 기본 근거 |
+|---|---|
+| 좌표, 벽 두께, 문 폭 | `cad` |
+| 천장고, 개구부 높이 | 글자가 있으면 `cad`, 없으면 `assumed` |
+| 바닥, 벽 재질 | 마감 정보가 없으면 `assumed` |
+| 가구와 설비의 높이, 조명, 열관류율, 유량 | `assumed`, 입력하면 `user` |
+
+화면과 내보낸 파일은 `assumed` 값을 반드시 "추정"으로 표시합니다.
+
+### 6.2 주요 항목
+
+| 항목 | 내용 | 주요 규칙 |
+|---|---|---|
+| `source` | 형식, 단위, 원본 SHA-256, 변환기, 프로필 ID | 파일명은 기본으로 저장하지 않음 |
+| `transform` | 축척, 원점, 회전 | `평면 좌표(m) = R(회전) × (CAD 좌표 × 축척 − 원점)`. 역변환 오차 0.01 mm 이하 |
+| `level` | 층 ID, 이름, 바닥 높이 | 향후 여러 층과 실외 연결에 사용 |
+| `spaces` | ID, 실번호, 실명, 용도, 경계와 구멍, 순면적, 도면 표기 면적, 천장고, 바닥 재질 | 경계가 서로 겹치지 않음 |
+| `walls` | 중심선, 두께, 높이, 종류 | 두께 > 0 |
+| `columns` | 단면, 높이 | 공간 순면적에서 뺄지 여부를 표시 |
+| `openings` | 문, 창, 셔터, 개방. 폭, 높이, 문턱 높이, 열림 방향 | 벽 하나와 공간 둘(한쪽은 실외 가능) |
+| `virtualBoundaries` | 개방형 공간을 나누는 선 | 물리 변환에서 큰 공기 교환이 있는 개구부가 됨 |
+| `items` | 분류, 모델, 위치, 회전, 크기 | 같은 CAD 블록은 같은 `definitionId` |
+| `sensors` | 위치, 물리량, 설치 높이 | `Building.sensors`로 그대로 전달 |
+| `edits` | 대상, 작업, 이전 값, 새 값, 시각 | 다시 불러올 때 재적용 |
+
+모든 요소에 `status`(`auto`, `confirmed`, `edited`, `rejected`)가 있습니다. 실명은 `ko`가 필수이고, `en`이 없으면 화면에 `ko`를 표시합니다. 도면에 영어 실명이 없는 경우가 많기 때문입니다.
+
+### 6.3 공간 ID
+
+원본 도면, 2D·3D 화면, 물리 구역이 같은 ID를 씁니다.
+
+- 실번호가 있으면 `L01-A101`처럼 `층-실번호`, 없으면 `L01-S001`처럼 만듭니다.
+- 실명은 겹칠 수 있고 개정 때 바뀌므로 ID에 쓰지 않습니다.
+- 한 번 정한 ID는 실번호가 바뀌어도 유지하고, 지운 ID는 다시 쓰지 않습니다.
+- 모든 `Zone.id`는 어떤 `Space.id`와 같습니다. 작은 방을 묶어 한 구역으로 계산하면 대표 공간의 ID를 쓰고, 나머지 공간은 `zoneId`로 대표 공간을 가리킵니다.
+- GLB 노드, SVG 요소, 시계열의 `zoneId`에도 같은 ID를 씁니다.
+
+### 6.4 Building으로 변환
+
+| `FloorPlan` | `Building` | 도면에 없어 채워야 하는 값 |
+|---|---|---|
+| 공간의 경계와 천장고 | `zones` | `heatCapacityJPerK` |
+| 문, 창, 가상 경계 | `openings` | 유량, 열림 비율 |
+| 벽과 창의 면적, 양쪽 공간 | `surfaces` | `uValueWPerM2K` |
+| 환기, 공조 장치 | `devices` | 용량, 효율 |
+| 센서 | `sensors` | 없음 |
+
+변환 함수는 `Building`과 함께 채운 값의 목록을 돌려줍니다. 이 목록은 `ExperimentConfig.parameters`에 `basis: 'assumed'`로 들어가 결과 화면에 표시됩니다.
+
+### 6.5 기존 규격에 필요한 변경
+
+STEP 03-A에서 0.2.0으로 올리며 반영합니다. 모두 선택 항목 추가이므로 0.1.0 파일도 읽을 수 있습니다.
+
+| 변경 | 이유 |
+|---|---|
+| `Zone.holesM` | 가운데에 다른 방이 있는 공간의 면적이 실제보다 커짐 |
+| `opening.kind`에 `open` | 가상 경계를 문이나 누기로 기록하지 않기 위함 |
+| `Zone.levelId` | 여러 층 |
+| `zones`가 100개를 넘는 건물의 시험 | 첫 실증 대상의 규모 |

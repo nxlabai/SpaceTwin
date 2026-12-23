@@ -17,6 +17,8 @@ A research platform for environmental digital twins. It is being built to comput
 - [HumanTwin analysis](docs/HUMANTWIN_ANALYSIS.md)
 - [Architecture](docs/ARCHITECTURE.md): system diagram, folders, decisions
 - [Data model](docs/DATA_MODEL.md)
+- [Indoor CAD pipeline](docs/CAD_PIPELINE.md)
+- [Visual design guidelines](docs/DESIGN_GUIDELINES.md)
 - [Mathematical model design](docs/MODEL.md)
 - [Roadmap](docs/ROADMAP.md)
 
@@ -36,6 +38,6 @@ npm run schemas        # regenerate the JSON Schema files
 ## Data policy
 
 - Every time series carries its origin: simulated, forecast, synthetic or measured.
-- API keys, measured data and personal data never enter this repository.
+- API keys, measured data, personal data, source drawings and design references never enter this repository.
 
 Related project: [HumanTwin](https://github.com/nxlabai/HumanTwin)

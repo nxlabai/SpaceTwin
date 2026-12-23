@@ -17,6 +17,8 @@ English: [README.md](README.md)
 - [HumanTwin 분석](docs/HUMANTWIN_ANALYSIS.md)
 - [아키텍처](docs/ARCHITECTURE.md): 시스템 구성도, 폴더 구조, 주요 결정
 - [데이터 구조](docs/DATA_MODEL.md)
+- [실내 CAD 처리 설계](docs/CAD_PIPELINE.md)
+- [공간 시각화 디자인 기준](docs/DESIGN_GUIDELINES.md)
 - [수학적 모델 설계](docs/MODEL.md)
 - [개발 계획](docs/ROADMAP.md)
 
@@ -36,6 +38,6 @@ npm run schemas        # JSON Schema 다시 생성
 ## 데이터 원칙
 
 - 모든 시계열에 출처(모의, 예측, 합성, 실측)를 표시합니다.
-- API 키, 실측 데이터, 개인정보를 이 저장소에 넣지 않습니다.
+- API 키, 실측 데이터, 개인정보, 원본 CAD와 디자인 자료를 이 저장소에 넣지 않습니다.
 
 관련 프로젝트: [HumanTwin](https://github.com/nxlabai/HumanTwin)

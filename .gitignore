@@ -15,6 +15,17 @@ coverage/
 *.private.json
 *.private.csv
 
+# Source drawings, design references and everything derived from them stay local
+/references/
+/work/
+*.[dD][wW][gG]
+*.[dD][wW][lL]
+*.[dD][wW][lL]2
+*.[dD][xX][fF]
+*.[dD][xX][bB]
+# Synthetic drawings written for the tests are the only exception
+!/tests/fixtures/**/*.dxf
+
 .DS_Store
 .idea/
 .vscode/
