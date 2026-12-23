@@ -149,8 +149,15 @@ describe('a factory in the style of another office, with a profile only', () => 
 
   it('leaves open-plan offices together and asks the user', () => {
     expect(r.review.filter((v) => v.code === 'shared-space').map((v) => v.text)).toEqual(['설계팀 · 구매팀']);
-    // The corner behind the curved wall is closed on all sides and has no name.
-    expect(r.review.filter((v) => v.code === 'unnamed-space')).toHaveLength(1);
+  });
+
+  it('takes a small closed cell without a name or a door for a shaft, up to the size in the profile', async () => {
+    // The corner behind the curved wall has 1.93 square metres.
+    expect(r.review.filter((v) => v.code === 'unnamed-space')).toEqual([]);
+    expect(r.counts.smallAreas).toBe(1);
+    const strict = await run(factory(STYLE_B), { ...PROFILE_B, maxCavityM2: 1.5 });
+    expect(strict.review.filter((v) => v.code === 'unnamed-space')).toHaveLength(1);
+    expect(strict.counts.smallAreas).toBe(0);
   });
 });
 
@@ -226,6 +233,120 @@ describe('things to check by hand', () => {
   });
 });
 
+describe('doors that are not drawn as a leaf in a gap', () => {
+  const { wall: W, door: D } = STYLE_A.layers;
+  const A = { number: 'A1', name: '가', at: [2, 2] } as const;
+  const B = { number: 'A2', name: '나', at: [7, 2] } as const;
+  const shell = () => new PlanBuilder({ ...STYLE_A, leaders: false }).wall(0, 0, 10.3, 0.1).wall(0, 4.1, 10.3, 4.2).wall(0, 0, 0.1, 4.2).wall(10.2, 0, 10.3, 4.2);
+  /** Two rooms with a wall between them that ends at both sides of a door from y = 1 to y = 2. */
+  const halves = () => shell().wall(5.1, 0.1, 5.2, 1).wall(5.1, 2, 5.2, 4.1).room(A).room(B);
+
+  it('takes a line from jamb to jamb for a door, also when a jamb is too short for a wall', async () => {
+    const r = await run(shell().room(A).room(B).polyline([[5.1, 0.1], [5.1, 0.16], [5.2, 0.16], [5.2, 0.1]], W, false).polyline([[5.1, 4.1], [5.1, 1.16], [5.2, 1.16], [5.2, 4.1]], W, false)
+      .line([5.14, 0.17], [5.14, 1.15], D).line([5.16, 0.17], [5.16, 1.15], D), PROFILE_A);
+    expect(joins(r, 'door')).toEqual(['가 | 나']);
+    expect(r.plan.virtualBoundaries).toEqual([]);
+    expect(r.review).toEqual([]);
+  });
+
+  it('looks for the door behind the details of its frame', async () => {
+    const r = await run(halves().line([5.11, 1.012], [5.19, 1.012], W).line([5.11, 1.988], [5.19, 1.988], W).line([5.15, 1.02], [5.15, 1.98], D), PROFILE_A);
+    expect(joins(r, 'door')).toEqual(['가 | 나']);
+    expect(r.review).toEqual([]);
+  });
+
+  it('counts a hinged door once when its frame is drawn beside it', async () => {
+    const r = await run(halves().door({ from: [5.15, 1], to: [5.15, 2], side: 1 }, false).line([5.33, 1], [5.33, 2], D), PROFILE_A);
+    expect(joins(r)).toEqual(['가 | 나']);
+    expect(r.review).toEqual([]);
+  });
+
+  it('makes one opening of a door with a leaf for each direction', async () => {
+    // The door stands between two short jambs, one of them on a shaft, so that no wall leads to it.
+    const r = await run(shell().room(A).room(B).wall(4.6, 1.25, 5.7, 1.35).wall(4.6, 1.35, 4.7, 4.1).wall(5.6, 1.35, 5.7, 4.1)
+      .polyline([[5.1, 0.1], [5.1, 0.16], [5.2, 0.16], [5.2, 0.1]], W, false).polyline([[5.1, 1.25], [5.1, 1.19], [5.2, 1.19], [5.2, 1.25]], W, false)
+      .door({ from: [5.143, 0.17], to: [5.143, 1.18], side: 1 }, false).door({ from: [5.157, 0.17], to: [5.157, 1.18], side: -1 }, false), PROFILE_A);
+    expect(joins(r)).toEqual(['가 | 나']);
+    const [[x0], [x1]] = r.plan.openings[0]!.spanM;
+    expect(Math.abs(x1 - x0)).toBeLessThan(0.001);
+    expect(r.review).toEqual([]);
+  });
+
+  it('reports a leaf that slides along an unbroken wall, once for all of its lines', async () => {
+    const r = await run(shell().wall(5.1, 0.1, 5.2, 4.1).room(A).room(B).line([5.38, 1], [5.38, 3], D).line([5.42, 1], [5.42, 3], D).line([5.4, 1], [5.4, 2], D), PROFILE_A);
+    expect(r.plan.openings).toEqual([]);
+    expect(r.review.map((v) => [v.code, v.metres])).toEqual([['door-without-wall', 2]]);
+  });
+
+  it('finds the rooms beside an opening past a lining in front of the wall', async () => {
+    const r = await run(halves().door({ from: [5.15, 1], to: [5.15, 2], side: 1 }, false).line([5.4, 0.1], [5.4, 4.1], W), PROFILE_A);
+    expect(joins(r)).toEqual(['가 | 나']);
+    expect(r.review).toEqual([]);
+  });
+
+  it('divides a room at its door when the name stands close to a wall', async () => {
+    for (const at of [[2, 2], [2, 3.75], [0.45, 0.8]] as const) {
+      const r = await run(shell().wall(5.1, 0.1, 5.2, 4.1).gap([5.15, 1], [5.15, 2.2]).room({ ...A, at }).room(B), PROFILE_A);
+      expect(r.plan.spaces.map((v) => v.name.ko), String(at)).toEqual(['가', '나']);
+      expect(r.review.map((v) => v.code), String(at)).toEqual(['divided']);
+      expect(r.review[0]?.metres).toBeCloseTo(1.2, 6);
+    }
+  });
+});
+
+describe('tags', () => {
+  const { tag: T, wall: W } = STYLE_A.layers;
+
+  it('keep to their own box and their own leader when they stand in a column', async () => {
+    // Three rooms, their tags beside the building with gaps of 0.1 m, less than the text is high.
+    const plan = new PlanBuilder(STYLE_A).wall(0, 0, 4.1, 0.1).wall(0, 9.1, 4.1, 9.2).wall(0, 0, 0.1, 9.2).wall(4, 0, 4.1, 9.2).wall(0.1, 3, 4, 3.1).wall(0.1, 6, 4, 6.1);
+    ([['A1', '가', 1.5], ['A2', '나', 4.5], ['A3', '다', 7.5]] as const).forEach(([number, name, y], i) => {
+      const [low, turn] = [4 + i * 0.7, 6 + i * 0.3];
+      plan.polyline([[8, low], [10, low], [10, low + 0.6], [8, low + 0.6]], T).line([8, low + 0.3], [10, low + 0.3], T)
+        .text([8.1, low + 0.35], number, 0.15, T).text([8.1, low + 0.05], name, 0.15, T)
+        .line([8, low + 0.3], [turn, low + 0.3], T).line([turn, low + 0.3], [turn, y], T).line([turn, y], [2, y], T);
+    });
+    const r = await run(plan, PROFILE_A);
+    const lowest = (s: Space) => Math.min(...s.outlineM.map((q) => q[1])) + (r.plan.transform?.originM[1] ?? 0) - STYLE_A.originM[1];
+    expect(r.plan.spaces.map((s) => [s.number, s.name.ko, Math.round(lowest(s))])).toEqual([['A3', '다', 6], ['A2', '나', 3], ['A1', '가', 0]]);
+    expect(r.review).toEqual([]);
+  });
+
+  it('give the number of the room to a space that also holds labels without a number', async () => {
+    const r = await run(new PlanBuilder({ ...STYLE_A, leaders: false }).wall(0, 0, 10.3, 0.1).wall(0, 4.1, 10.3, 4.2).wall(0, 0, 0.1, 4.2).wall(10.2, 0, 10.3, 4.2)
+      .room({ number: 'A1', name: '가', ceilingM: 3.1, at: [2, 2] }).text([8, 2], 'LIFT', 0.15, T), PROFILE_A);
+    expect(r.plan.spaces).toHaveLength(1);
+    expect(r.plan.spaces[0]).toMatchObject({ id: 'L01-A1', number: 'A1', name: { ko: '가' }, ceilingHeightM: { basis: 'cad', value: 3.1 } });
+    expect(r.review.map((v) => [v.code, v.text])).toEqual([['shared-space', '가 · LIFT']]);
+  });
+
+  it('are not divided by the walls of a referenced drawing that the profile leaves out', async () => {
+    const other = ['X-SITE', '0', W].join('$');
+    const plan = () => new PlanBuilder({ ...STYLE_A, leaders: false }).wall(0, 0, 4.1, 0.1).wall(0, 4.1, 4.1, 4.2).wall(0, 0, 0.1, 4.2).wall(4, 0, 4.1, 4.2).room({ number: 'A1', name: '가', at: [1, 1] })
+      .line([0.1, 2.5], [4, 2.5], other).line([0.1, 2.6], [4, 2.6], other);
+    expect((await run(plan(), PROFILE_A)).plan.spaces).toHaveLength(2);
+    const r = await run(plan(), { ...PROFILE_A, layers: [{ reference: '^X-SITE', match: '.', category: 'ignore' }, ...PROFILE_A.layers] });
+    expect(r.plan.spaces.map((s) => s.name.ko)).toEqual(['가']);
+  });
+});
+
+describe('outlines for areas', () => {
+  const { boundary: L, tag: T } = STYLE_A.layers;
+  const room = () => new PlanBuilder({ ...STYLE_A, leaders: false }).wall(0, 0, 5.2, 0.1).wall(0, 4.1, 5.2, 4.2).wall(0, 0, 0.1, 4.2).wall(5.1, 0, 5.2, 4.2).room({ number: 'A1', name: '가', at: [1, 3] })
+    .polyline([[0.1, 0.1], [5.1, 0.1], [5.1, 4.1], [0.1, 4.1]], L).polyline([[0.1, 0.1], [2.1, 0.1], [2.1, 2.1], [0.1, 2.1]], L);
+  const areas = (r: Recognition) => r.boundaries.map((b) => Math.round(b.areaM2)).sort((a, b) => a - b);
+
+  it('all count when no areas are written', async () => {
+    expect(areas(await run(room(), PROFILE_A))).toEqual([4, 20]);
+  });
+
+  it('count only with a written area when there are any, also when the outline is not closed', async () => {
+    const r = await run(room().polyline([[10, 0], [13, 0], [13, 2], [10, 2]], L, false)
+      .text([2, 2], '면적(㎡) : 20.00', 0.15, T).text([11, 1], '면적(㎡) : 6.00', 0.15, T).text([30, 1], '면적(㎡) : 77.00', 0.15, T), PROFILE_A);
+    expect(areas(r)).toEqual([6, 20]);
+  });
+});
+
 describe('search indexes', () => {
   it('finds boxes anywhere inside them', () => {
     const index = new BoxIndex([[0, 0, 10, 10], [1, 8, 2, 9.5]]);
@@ -249,6 +370,10 @@ describe('profiles', () => {
     expect(p.limitsM).toEqual({ ...KR_GENERIC.limitsM, neck: 1.5 });
     expect(p.assumed).toEqual({ ...KR_GENERIC.assumed, ceilingHeightM: 3 });
     expect(p.minSpaceM2).toBe(KR_GENERIC.minSpaceM2);
+    expect(p.maxCavityM2).toBe(KR_GENERIC.maxCavityM2);
+    const own = loadProfile({ id: 'mine', maxCavityM2: 1.5, layers: [{ reference: '^X-', match: '.', category: 'ignore' }] });
+    expect(own.maxCavityM2).toBe(1.5);
+    expect(own.layers[0]).toEqual({ reference: '^X-', match: '.', category: 'ignore' });
     expect(() => loadProfile({ id: 'mine', limits: {} })).toThrow();
   });
 

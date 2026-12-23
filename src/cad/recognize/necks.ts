@@ -103,6 +103,18 @@ const flood = (regions: Regions, runs: Runs, [left, low, right, high]: readonly 
         if (dx * dx + dy * dy < near) [best, near] = [i, dx * dx + dy * dy];
       }
     }
+    // Then climb to the middle of the room. A tag close to a wall would otherwise be reached through the door before its own flood starts.
+    for (let from = -1; best !== from && best >= 0;) {
+      from = best;
+      const [bx, by] = [from % w, Math.floor(from / w)];
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const i = (by + dy) * w + bx + dx;
+          if (bx + dx < 0 || bx + dx >= w || by + dy < 0 || by + dy >= h || owner[i] !== 0) continue;
+          if ((room[i] ?? 0) > (room[best] ?? 0)) best = i;
+        }
+      }
+    }
     if (best >= 0) push(best, width(best), k + 1);
   });
   if (outside) {

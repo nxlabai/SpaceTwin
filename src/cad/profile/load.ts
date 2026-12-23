@@ -15,6 +15,7 @@ export const profileFileSchema = z.strictObject({
   labels: parts.labels.partial().default({}),
   limitsM: parts.limitsM.partial().default({}),
   minSpaceM2: parts.minSpaceM2.optional(),
+  maxCavityM2: parts.maxCavityM2.optional(),
   assumed: parts.assumed.partial().default({}),
 });
 
@@ -30,6 +31,7 @@ export const loadProfile = (json: unknown): Profile => {
     labels: { ...KR_GENERIC.labels, ...given(file.labels) },
     limitsM: { ...KR_GENERIC.limitsM, ...given(file.limitsM) },
     minSpaceM2: file.minSpaceM2 ?? KR_GENERIC.minSpaceM2,
+    maxCavityM2: file.maxCavityM2 ?? KR_GENERIC.maxCavityM2,
     assumed: { ...KR_GENERIC.assumed, ...given(file.assumed) },
   });
 };

@@ -21,13 +21,14 @@ export const KR_GENERIC: Profile = {
   labels: {
     number: '^[A-Z]{0,3}[-.]?\\d{2,4}[A-Z]?([-.]\\d{1,3})?$',
     ceiling: '^(?:(?:C\\.?\\s?H\\.?|천장고|반자높이)\\s*[:=.]?\\s*)?(\\d{1,2}[,.]\\d{1,3}|\\d{4,5})\\s*(?:mm|m)?$',
-    area: '^(?:면적|A(?:REA)?)?\\s*[:=]?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:㎡|m2|m²|M2)$',
+    area: '^(?=.*(?:㎡|m2|m²))(?:면적|A(?:REA)?)?\\s*(?:\\((?:㎡|m2|m²)\\))?\\s*[:=]?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:㎡|m2|m²)?$',
     openingSize: '(\\d[\\d,]{2,5})\\s*[x×*]\\s*(\\d[\\d,]{2,5})',
   },
   limitsM: {
     wallThickness: [0.03, 0.6], wallLayer: 0.3, snap: 0.12, openingWidth: [0.4, 8], neck: 2.5, doorFrame: 0.3, columnSize: 2, itemSize: 12,
   },
   minSpaceM2: 1,
+  maxCavityM2: 4,
   assumed: {
     ceilingHeightM: 2.7, wallThicknessM: 0.1, doorHeightM: 2.1, windowHeightM: 1.5, windowSillM: 0.9,
     itemHeightM: { furniture: 0.75, fixture: 0.8, equipment: 2, lighting: 0.1 },

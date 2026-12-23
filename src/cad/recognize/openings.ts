@@ -1,6 +1,6 @@
 import type { Point } from '../../core/geometry.ts';
 import type { Profile } from '../profile/profile.ts';
-import { SegmentIndex, boxOf, distance, grow, segment } from './segments.ts';
+import { SegmentIndex, boxOf, distance, grow, lengthOf, segment } from './segments.ts';
 import type { Segment } from './segments.ts';
 import { across, along, place, thicknessOf } from './walls.ts';
 import type { Axis, WallPiece } from './walls.ts';
@@ -80,8 +80,8 @@ export interface OpeningSources {
   readonly lines: Readonly<Record<OpeningKind, SegmentIndex>>;
 }
 
-/** Finds where walls are interrupted and what stands in the gap. Returns the leaves that fit nowhere as `unplaced`. */
-export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']): { closings: Closing[]; unplaced: Leaf[] } => {
+/** Finds where walls are interrupted and what stands in the gap. Returns the doors that fit nowhere as `unplaced`. */
+export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']): { closings: Closing[]; unplaced: Pick<Leaf, 'hinge' | 'width'>[] } => {
   const { pieces, solid, barriers, leaves, lines } = sources;
   const [narrowest, widest] = limits.openingWidth;
   const closings: Closing[] = [];
@@ -90,7 +90,7 @@ export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']
   const byAxis = new Map<Axis, number[]>();
   pieces.forEach((p, i) => byAxis.set(p.axis, [...byAxis.get(p.axis) ?? [], i]));
 
-  const gaps: { piece: number; other: number | null; from: number; to: number }[] = [];
+  const gaps: { piece: number; other: number | null; from: number; to: number; tried: boolean }[] = [];
   const known = new Set<string>();
   pieces.forEach((p, i) => {
     const middle = (p.low + p.high) / 2;
@@ -111,12 +111,26 @@ export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']
         other = k;
       }
       if (reach === null || reach < 0.003) continue;
-      const [from, to] = sign > 0 ? [end, end + reach] : [end - reach, end];
-      const key = other === null ? `${String(i)} ${String(sign)}` : `${String(Math.min(i, other))} ${String(Math.max(i, other))}`;
-      if (!known.has(key)) gaps.push({ piece: i, other, from, to });
-      known.add(key);
+      const add = (width: number, tried: boolean) => {
+        const [from, to] = sign > 0 ? [end, end + width] : [end - width, end];
+        const key = `${other === null ? `${String(i)} ${String(sign)}` : `${String(Math.min(i, other))} ${String(Math.max(i, other))}`} ${String(tried)}`;
+        if (!known.has(key)) gaps.push({ piece: i, other, from, to, tried });
+        known.add(key);
+      };
+      add(reach, false);
+      // What stands right at the end may be a detail of a door frame. Look behind it, but close that gap only where a door is drawn.
+      if (other !== null || reach > limits.snap) continue;
+      const behind = cast(solid, p.axis, band, end + sign * limits.snap, sign, 0, widest);
+      if (behind !== null && behind > 0) add(behind + limits.snap, true);
     }
   });
+
+  /** Whether a line runs along a stretch of wall or an opening, at most a wall thickness away from it, for more than half its length. */
+  const runsBeside = (c: { readonly axis: Axis; readonly low: number; readonly high: number; readonly from: number; readonly to: number }, a: Point, b: Point): boolean => {
+    const range = inBand(c.axis, segment(a, b), c.low - limits.wallThickness[1], c.high + limits.wallThickness[1]);
+    const [from, to] = [along(c.axis, a), along(c.axis, b)].sort((u, v) => u - v) as [number, number];
+    return range !== null && Math.abs(across(c.axis, b) - across(c.axis, a)) < 0.1 * (to - from) && Math.min(to, c.to) - Math.max(from, c.from) > (to - from) / 2;
+  };
 
   // Narrow gaps first: a leaf belongs to the opening that fits it best.
   for (const gap of gaps.sort((a, b) => (a.to - a.from) - (b.to - b.from))) {
@@ -124,6 +138,9 @@ export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']
     if (!p) continue;
     const { axis } = p;
     const width = gap.to - gap.from;
+    // Both ends of the wall look behind their frame details and find the same door.
+    const middle = (p.low + p.high) / 2;
+    if (gap.tried && closings.some((c) => c.kind !== null && runsBeside(c, place(axis, gap.from, middle), place(axis, gap.to, middle)))) continue;
     const inside = (q: Point) => {
       const [t, o] = [along(axis, q), across(axis, q)];
       return t > gap.from - BESIDE_M && t < gap.to + BESIDE_M && o > p.low - BESIDE_M && o < p.high + BESIDE_M;
@@ -152,7 +169,7 @@ export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']
     }
     const kind = seen.door ? 'door' : seen.shutter ? 'shutter' : seen.window ? 'window' : null;
     const closed = kind !== null && uncovered(gap.from, gap.to, covered) <= limits.doorFrame;
-    if (!closed && width > limits.snap) continue;
+    if (!closed && (width > limits.snap || gap.tried)) continue;
     if (closed) for (const leaf of found) used.add(leaf);
     closings.push({
       axis, low: p.low, high: p.high, from: gap.from, to: gap.to, kind: closed ? kind : null,
@@ -206,9 +223,22 @@ export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']
     ...rest.filter((other) => other !== leaf && other.ends.some((e) => distance(e, end) < BESIDE_M) && Math.abs(distance(leaf.hinge, other.hinge) - leaf.width - other.width) < BESIDE_M)
       .flatMap((other) => fit(leaf.hinge, other.hinge, [leaf, other])),
   ]));
-  for (const f of fits.sort((a, b) => b.leaves.length - a.leaves.length || Number(a.open) - Number(b.open) || (a.before + a.after) - (b.before + b.after))) {
+  /** Walls run along or across the closed leaf. */
+  const square = ({ hinge, end }: Fit): boolean => {
+    const width = distance(hinge, end);
+    const [ux, uy] = [(end[0] - hinge[0]) / width, (end[1] - hinge[1]) / width];
+    return [...byAxis.keys()].some((axis) => Math.min(Math.abs(ux * axis.uy - uy * axis.ux), Math.abs(ux * axis.ux + uy * axis.uy)) < 0.02);
+  };
+  /** Doors that swing both ways and doors with their frames can have several leaves for one opening. */
+  const isKnown = (f: Fit): boolean => closings.some((c) => {
+    const [a, b] = [place(c.axis, c.from, (c.low + c.high) / 2), place(c.axis, c.to, (c.low + c.high) / 2)];
+    return c.kind === 'door' && Math.min(Math.max(distance(a, f.hinge), distance(b, f.end)), Math.max(distance(b, f.hinge), distance(a, f.end))) < 2 * BESIDE_M;
+  });
+  const order = fits.map((f) => ({ f, square: square(f) })).sort((a, b) => b.f.leaves.length - a.f.leaves.length || Number(a.f.open) - Number(b.f.open) || Number(b.square) - Number(a.square) || (a.f.before + a.f.after) - (b.f.before + b.f.after));
+  for (const { f } of order) {
     if (f.leaves.some((l) => used.has(l))) continue;
     for (const l of f.leaves) used.add(l);
+    if (isKnown(f)) continue;
     const shapes = f.leaves.map((l) => l.shape);
     const wall = f.wall === null ? undefined : pieces[f.wall];
     if (wall && f.wall !== null) {
@@ -221,6 +251,32 @@ export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']
     const offset = across(axis, f.hinge);
     closings.push({ axis, low: offset, high: offset, from: along(axis, f.hinge) - f.before, to: along(axis, f.end) + f.after, kind: 'door', pieces: [], leaves: f.leaves, shapes });
   }
+
+  // Sliding doors and doors without a swing, drawn as a line from jamb to jamb. The jambs can be too short to count as walls.
+  const straight = [...lines.door.segments].filter((s) => lengthOf(s) >= narrowest && lengthOf(s) <= widest).sort((a, b) => lengthOf(b) - lengthOf(a));
+  const found: Closing[] = [];
+  const sliding: { readonly hinge: Point; readonly width: number }[] = [];
+  const beside: Closing[] = [];
+  for (const s of straight) {
+    const [a, b]: [Point, Point] = [[s.x1, s.y1], [s.x2, s.y2]];
+    // The leaf of a hinged door is drawn where it stands open.
+    if (leaves.some((l) => [a, b].some((q) => distance(q, l.hinge) < BESIDE_M) && Math.abs(l.width - lengthOf(s)) < BESIDE_M)) continue;
+    if ([...closings, ...found, ...beside].some((c) => c.kind !== null && runsBeside(c, a, b)) || wallAt(a, b) !== null) continue;
+    const width = lengthOf(s);
+    const axis: Axis = { ux: (b[0] - a[0]) / width, uy: (b[1] - a[1]) / width };
+    const offset = across(axis, a);
+    // A leaf that slides along the face of an unbroken wall does not show where the opening is.
+    if (centres.near(grow(boxOf([a, b]), limits.wallThickness[1])).some((k) => pieces[k] && runsBeside(pieces[k], a, b))) {
+      beside.push({ axis, low: offset, high: offset, from: along(axis, a), to: along(axis, b), kind: 'door', pieces: [], leaves: [], shapes: [s.shape] });
+      sliding.push({ hinge: a, width });
+      continue;
+    }
+    const band = [offset - BESIDE_M, offset + BESIDE_M] as const;
+    const [before, after] = [cast(solid, axis, band, along(axis, a), -1, 0.05, BESIDE_M), cast(solid, axis, band, along(axis, b), 1, 0.05, BESIDE_M)];
+    if (before === null || after === null) continue;
+    found.push({ axis, low: offset, high: offset, from: along(axis, a) - Math.max(0, before), to: along(axis, b) + Math.max(0, after), kind: 'door', pieces: [], leaves: [], shapes: [s.shape] });
+  }
+  closings.push(...found);
 
   // Windows and shutters drawn over the lines of an unbroken wall.
   const taken = new Map<number, Closing[]>();
@@ -248,5 +304,5 @@ export const findOpenings = (sources: OpeningSources, limits: Profile['limitsM']
       }
     }
   });
-  return { closings, unplaced: leaves.filter((leaf) => !used.has(leaf)) };
+  return { closings, unplaced: [...leaves.filter((leaf) => !used.has(leaf)), ...sliding] };
 };

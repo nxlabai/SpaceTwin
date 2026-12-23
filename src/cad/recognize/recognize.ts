@@ -1,5 +1,5 @@
 import type { Point } from '../../core/geometry.ts';
-import { perimeterM, polygonAreaM2 } from '../../core/geometry.ts';
+import { perimeterM } from '../../core/geometry.ts';
 import { OUTDOOR, floorPlanSchema } from '../../core/schema/index.ts';
 import type { FloorPlan } from '../../core/schema/index.ts';
 import { SCHEMA_VERSION } from '../../core/version.ts';
@@ -8,6 +8,7 @@ import type { CadDrawing } from '../drawing.ts';
 import { flatten, sourcePath } from '../flatten.ts';
 import type { FlatDrawing } from '../flatten.ts';
 import type { Profile } from '../profile/profile.ts';
+import { findBoundaries } from './boundaries.ts';
 import { Source } from './classify.ts';
 import { Grid } from './grid.ts';
 import type { Regions } from './grid.ts';
@@ -87,6 +88,8 @@ const MIN_HOLE_M2 = 0.02;
 /** Closed strips narrower than this are cavities between walls, not rooms. */
 const MIN_ROOM_WIDTH_M = 0.3;
 const MAX_ROUNDS = 8;
+/** Where to look for the spaces on both sides of an opening, measured from the faces of its wall. */
+const BESIDE_STEPS_M = [0.12, 0.3, 0.5];
 
 const round = (v: number): number => Math.round(v * 1e6) / 1e6;
 const at = ([x, y]: Point): [number, number] => [round(x), round(y)];
@@ -190,13 +193,18 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
   interface Found { readonly label: number; readonly outline: Outline; readonly tags: readonly RoomTag[]; readonly centre: Point }
   const found: Found[] = [];
   let smallAreas = 0;
+  /** Regions with a door or another opening to walk through. */
+  const reachable = new Set(closings.filter((c) => c.kind === 'door' || c.kind === 'shutter').flatMap((c) => {
+    const middle = (c.from + c.to) / 2;
+    return [c.low - 0.12, c.high + 0.12].map((offset) => regions.near(place(c.axis, middle, offset), 0.1));
+  }));
   for (let label = 0; label < regions.count; label += 1) {
     const own = named.get(label) ?? [];
     const area = regions.areaM2(label);
     if (regions.outside.has(label) || area < 0.05) continue;
     const contours = regions.contours(label);
     const width = (2 * area) / contours.reduce((sum, c) => sum + perimeterM(c) * cell, 0);
-    if (own.length === 0 && (area < profile.minSpaceM2 || width < MIN_ROOM_WIDTH_M)) {
+    if (own.length === 0 && (area < profile.minSpaceM2 || width < MIN_ROOM_WIDTH_M || (area < profile.maxCavityM2 && !reachable.has(label)))) {
       smallAreas += 1;
       continue;
     }
@@ -213,7 +221,9 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
   let serial = 0;
   for (const f of found) {
     const [tag] = f.tags;
-    const single = f.tags.length === 1 ? tag : undefined;
+    // Labels without a number, such as those of shafts and marked areas, do not take the number away from the room they are in.
+    const numbered = f.tags.filter((t) => t.number !== undefined);
+    const single = f.tags.length === 1 ? tag : numbered.length === 1 ? numbered[0] : undefined;
     const part = single?.number?.replace(/[^A-Za-z0-9_-]/g, '-');
     const repeated = single?.number !== undefined && numbers.has(single.number);
     const id = part && !repeated && !spaces.some((s) => s.id === `${level.id}-${part}`) ? `${level.id}-${part}` : `${level.id}-S${String(serial += 1).padStart(3, '0')}`;
@@ -222,9 +232,9 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
     const names = f.tags.flatMap((t) => t.name ?? t.number ?? []);
     const ceiling = single?.ceilingHeightM;
     spaces.push({
-      id, status: 'auto', ...(tag ? { sourceRef: [...tag.sourceRef] } : {}),
+      id, status: 'auto', ...(single ?? tag ? { sourceRef: [...(single ?? tag)?.sourceRef ?? []] } : {}),
       ...(single?.number !== undefined && !repeated ? { number: single.number } : {}),
-      name: { ko: names.join(' · ') || `공간 ${id.slice(level.id.length + 1)}`, ...(single?.nameEn ? { en: single.nameEn } : {}) },
+      name: { ko: single?.name ?? (names.join(' · ') || `공간 ${id.slice(level.id.length + 1)}`), ...(single?.nameEn ? { en: single.nameEn } : {}) },
       spaceType: 'unspecified',
       outlineM: f.outline.outline.map(at),
       ...(f.outline.holes.length > 0 ? { holesM: f.outline.holes.map((h) => h.map(at)) } : {}),
@@ -278,8 +288,9 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
     if (c.kind === null) return;
     const middle = (c.low + c.high) / 2;
     const [a, b] = [place(c.axis, c.from, middle), place(c.axis, c.to, middle)];
-    const look = (offset: number) => beside([0.5, 0.25, 0.75].map((t) => place(c.axis, c.from + (c.to - c.from) * t, offset)));
-    const [left, right] = [look(c.high + 0.12), look(c.low - 0.12)];
+    // A lining or a kerb can stand in front of the wall. Look past it.
+    const look = (face: number, sign: 1 | -1) => beside(BESIDE_STEPS_M.flatMap((d) => [0.5, 0.25, 0.75].map((t) => place(c.axis, c.from + (c.to - c.from) * t, face + sign * d))));
+    const [left, right] = [look(c.high, 1), look(c.low, -1)];
     if (!left || !right || left === right) {
       review.push({ code: 'opening-without-two-spaces', at: at([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), metres: round(c.to - c.from) });
       return;
@@ -367,17 +378,11 @@ export const recognize = (drawing: CadDrawing, options: RecognizeOptions, flat: 
     openings, virtualBoundaries, items, sensors: [], edits: [],
   } satisfies FloorPlan);
 
-  const boundaries = source.indices('boundary').flatMap((shape): BoundaryMatch[] => {
-    const corners = source.stretches(shape).flatMap((list) => list.slice(0, -1));
-    const ends = source.stretches(shape).flat();
-    const [first, last] = [ends[0], ends[ends.length - 1]];
-    const areaM2 = polygonAreaM2(corners);
-    if (!first || !last || distance(first, last) > 0.001 || areaM2 < profile.minSpaceM2) return [];
+  const boundaries = findBoundaries(source).map(({ corners, areaM2, centre }): BoundaryMatch => {
     const shares = regions.within(corners);
     const free = [...shares.values()].reduce((a, b) => a + b, 0);
     const best = [...shares].map(([label, shared]) => ({ label, f1: (2 * shared) / (free + regions.areaM2(label)) })).filter((s) => !regions.outside.has(s.label)).sort((a, b) => b.f1 - a.f1)[0];
-    const [x0, y0, x1, y1] = boxOf(corners);
-    return [{ areaM2, at: at([(x0 + x1) / 2, (y0 + y1) / 2]), spaceId: best ? idOf.get(best.label) ?? null : null, f1: best?.f1 ?? 0 }];
+    return { areaM2, at: at(centre), spaceId: best ? idOf.get(best.label) ?? null : null, f1: best?.f1 ?? 0 };
   });
 
   return {

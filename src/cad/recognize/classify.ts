@@ -29,8 +29,12 @@ export class Source {
   constructor(drawing: CadDrawing, flat: FlatDrawing, cleaned: CleanResult, profile: Profile) {
     [this.drawing, this.flat, this.profile] = [drawing, flat, profile];
     this.metresPerUnit = drawing.metresPerUnit ?? 0.001;
-    const rules = profile.layers.map((r) => ({ test: new RegExp(r.match, 'iu'), category: r.category }));
-    this.#layers = drawing.layers.map((l) => rules.find((r) => r.test.test(shortLayerName(l.name)))?.category ?? null);
+    const rules = profile.layers.map((r) => ({ match: new RegExp(r.match, 'iu'), reference: new RegExp(r.reference ?? '', 'iu'), category: r.category }));
+    this.#layers = drawing.layers.map(({ name }) => {
+      const short = shortLayerName(name);
+      const prefix = name.slice(0, name.length - short.length);
+      return rules.find((r) => r.match.test(short) && r.reference.test(prefix))?.category ?? null;
+    });
     const decided = new Map(profile.blocks.map((b) => [b.definition, b.category]));
     const shapeOf = blockShapes(drawing);
     this.definition = (p) => `shape:${shapeOf(nameKey(flat.placements[p]?.entity.block ?? ''))}`;
