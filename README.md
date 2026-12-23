@@ -10,7 +10,7 @@ A research platform for environmental digital twins. It is being built to comput
 
 - Schemas and validation for floor plans, buildings, experiments, results, calibration and HumanTwin exchange (`src/core/schema`)
 - A DXF reader with layer and block lists (`src/cad`) and a DWG conversion command (`tools/cad`, needs a separate LibreDWG download)
-- Recognition of walls, rooms, areas, doors, windows, furniture and machines in a DXF plan (`src/cad/recognize`). Tested on synthetic plans only
+- Recognition of walls, rooms, areas, doors, windows, furniture and machines in a DXF plan (`src/cad/recognize`). Tested on synthetic plans and one real drawing
 - JSON Schema files for other systems (`schemas/`)
 - A status page that lists the planned modules (Korean and English)
 

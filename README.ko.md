@@ -10,7 +10,7 @@ English: [README.md](README.md)
 
 - 평면, 건물, 실험, 결과, 보정, HumanTwin 교환 데이터의 규격과 검증 (`src/core/schema`)
 - DXF 도면 읽기와 레이어·블록 목록 (`src/cad`), DWG 변환 명령 (`tools/cad`, LibreDWG 별도 설치)
-- DXF 평면도의 벽, 공간과 면적, 문, 창, 가구, 설비 인식 (`src/cad/recognize`). 합성 평면으로만 시험함
+- DXF 평면도의 벽, 공간과 면적, 문, 창, 가구, 설비 인식 (`src/cad/recognize`). 합성 평면과 실제 도면 1개로 시험함
 - 다른 시스템을 위한 JSON Schema (`schemas/`)
 - 메뉴별 개발 상태를 보여 주는 화면 (한국어, 영어)
 
