@@ -86,7 +86,7 @@ await runAsTool(import.meta.url, async () => {
   print(`보이는 객체: ${list(r.visible)}`);
   print(`숨은 객체 ${String(r.hidden)}개`);
   print(`정리 대상: 길이 없음 ${String(r.defects['zero-length'])}, 겹친 선 ${String(r.defects.duplicate)}, 멀리 벗어남 ${String(r.defects['far-away'])}`);
-  if (r.sizeM) print(`범위: ${r.sizeM.width.toFixed(1)} × ${r.sizeM.depth.toFixed(1)} m`);
+  if (r.sizeM) print(`객체가 놓인 범위(도면 밖 메모 포함): ${r.sizeM.width.toFixed(1)} × ${r.sizeM.depth.toFixed(1)} m`);
   for (const issue of r.issues) print(`  ${ISSUE_TEXT[issue.code]}: ${issue.subject} ${String(issue.count)}개`);
   print(`시간: 읽기 ${r.seconds.read.toFixed(1)}초, 펼치기 ${r.seconds.flatten.toFixed(1)}초, 목록 ${r.seconds.inventory.toFixed(1)}초, 최대 메모리 ${String(r.peakMemoryMB)} MB`);
   print(`저장: ${outDir}`);

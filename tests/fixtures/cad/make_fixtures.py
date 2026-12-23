@@ -33,6 +33,7 @@ def build(version, encoding):
     b.add_circle((320, 80), 25)
     b.add_ellipse((250, 200), major_axis=(80, 30), ratio=0.4, start_param=0.5, end_param=4)
     b.add_ellipse((250, 200), major_axis=(50, 0), ratio=0.5, dxfattribs=DOWN)
+    b.add_ellipse((250, 200), major_axis=(70, 20), ratio=0.3, start_param=0.4, end_param=2, dxfattribs=DOWN)
     b.add_lwpolyline([(0, 0, 0.5), (100, 0, 0), (100, 80, -0.3), (0, 80, 1)], format='xyb', close=True)
     b.add_lwpolyline([(10, 10, 0.4), (60, 20, 0)], format='xyb', dxfattribs={'elevation': 12, **DOWN})
     b.add_polyline2d([(0, 0, 0.2), (50, 60, 0), (90, 10, 0)], format='xyb', close=True)

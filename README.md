@@ -4,11 +4,12 @@
 
 A research platform for environmental digital twins. It is being built to compute temperature, humidity and pollutant changes in indoor spaces and to compare virtual experiments.
 
-> **Early development.** Only the data contracts and the design exist; there is no simulation feature yet. For research use. Not for diagnosis or treatment decisions.
+> **Early development.** Data contracts and tools that read CAD drawings exist; there is no simulation feature yet. For research use. Not for diagnosis or treatment decisions.
 
 ## What exists now
 
-- Schemas and validation for buildings, experiments, results, calibration and HumanTwin exchange (`src/core/schema`)
+- Schemas and validation for floor plans, buildings, experiments, results, calibration and HumanTwin exchange (`src/core/schema`)
+- A DXF reader with layer and block lists (`src/cad`) and a DWG conversion command (`tools/cad`, needs a separate LibreDWG download)
 - JSON Schema files for other systems (`schemas/`)
 - A status page that lists the planned modules (Korean and English)
 
@@ -34,6 +35,8 @@ npm run lint
 npm run build          # type check and build
 npm run schemas        # regenerate the JSON Schema files
 ```
+
+Section 3 of the [indoor CAD pipeline](docs/CAD_PIPELINE.md) explains how to set up and use the CAD commands.
 
 ## Data policy
 

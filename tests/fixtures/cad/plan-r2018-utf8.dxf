@@ -493,7 +493,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461398.1132870372
+2461398.1448842594
   9
 $TDUCREATE
  40
@@ -501,7 +501,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461398.1132870372
+2461398.1448842594
   9
 $TDUUPDATE
  40
@@ -553,7 +553,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-B5
+B6
   9
 $SURFTAB1
  70
@@ -933,11 +933,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{6022D0E2-B260-44AC-9BCE-873D06A96F0D}
+{7513891E-9F88-474F-A4E5-1A6EBB73BE9E}
   9
 $VERSIONGUID
   2
-{D01C0A9A-7EF7-41B6-93C6-66153823543E}
+{9BA5451A-2CA4-4E7C-A072-166C5694321D}
   9
 $EXTNAMES
 290
@@ -1327,9 +1327,9 @@ ISM
   0
 CLASS
   1
-ACDBPLACEHOLDER
+LAYOUT
   2
-AcDbPlaceHolder
+AcDbLayout
   3
 ObjectDBX Classes
  90
@@ -1343,9 +1343,9 @@ ObjectDBX Classes
   0
 CLASS
   1
-LAYOUT
+ACDBPLACEHOLDER
   2
-AcDbLayout
+AcDbPlaceHolder
   3
 ObjectDBX Classes
  90
@@ -2549,7 +2549,7 @@ ACAD
   0
 APPID
   5
-B2
+B3
 330
 3
 100
@@ -2563,7 +2563,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-B3
+B4
 330
 3
 100
@@ -4389,7 +4389,7 @@ SHAPES
   0
 BLOCK_RECORD
   5
-87
+88
 330
 9
 100
@@ -4409,7 +4409,7 @@ NEST
   0
 BLOCK_RECORD
   5
-9E
+9F
 330
 9
 100
@@ -4945,9 +4945,45 @@ AcDbEllipse
  42
 6.283185307179586
   0
-LWPOLYLINE
+ELLIPSE
   5
 6F
+330
+65
+100
+AcDbEntity
+  8
+0
+100
+AcDbEllipse
+ 10
+250.0
+ 20
+200.0
+ 30
+0.0
+ 11
+70.0
+ 21
+20.0
+ 31
+0.0
+210
+0.0
+220
+0.0
+230
+-1.0
+ 40
+0.3
+ 41
+0.4
+ 42
+2.0
+  0
+LWPOLYLINE
+  5
+70
 330
 65
 100
@@ -4985,7 +5021,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-70
+71
 330
 65
 100
@@ -5019,7 +5055,7 @@ AcDbPolyline
   0
 POLYLINE
   5
-71
+72
 330
 65
 100
@@ -5041,7 +5077,7 @@ AcDb2dPolyline
   0
 VERTEX
   5
-73
+74
 330
 65
 100
@@ -5065,7 +5101,7 @@ AcDb2dVertex
   0
 VERTEX
   5
-74
+75
 330
 65
 100
@@ -5087,7 +5123,7 @@ AcDb2dVertex
   0
 VERTEX
   5
-75
+76
 330
 65
 100
@@ -5109,9 +5145,9 @@ AcDb2dVertex
   0
 SEQEND
   5
-72
+73
 330
-71
+72
 100
 AcDbEntity
   8
@@ -5119,7 +5155,7 @@ AcDbEntity
   0
 POLYLINE
   5
-76
+77
 330
 65
 100
@@ -5141,7 +5177,7 @@ AcDb3dPolyline
   0
 VERTEX
   5
-78
+79
 330
 65
 100
@@ -5163,7 +5199,7 @@ AcDb3dPolylineVertex
   0
 VERTEX
   5
-79
+7A
 330
 65
 100
@@ -5185,7 +5221,7 @@ AcDb3dPolylineVertex
   0
 VERTEX
   5
-7A
+7B
 330
 65
 100
@@ -5207,9 +5243,9 @@ AcDb3dPolylineVertex
   0
 SEQEND
   5
-77
+78
 330
-76
+77
 100
 AcDbEntity
   8
@@ -5217,7 +5253,7 @@ AcDbEntity
   0
 SOLID
   5
-7B
+7C
 330
 65
 100
@@ -5253,7 +5289,7 @@ AcDbTrace
   0
 3DFACE
   5
-7C
+7D
 330
 65
 100
@@ -5289,7 +5325,7 @@ AcDbFace
   0
 SPLINE
   5
-7D
+7E
 330
 65
 100
@@ -5359,7 +5395,7 @@ AcDbSpline
   0
 SPLINE
   5
-7E
+7F
 330
 65
 100
@@ -5439,7 +5475,7 @@ AcDbSpline
   0
 LEADER
   5
-7F
+80
 330
 65
 100
@@ -5475,7 +5511,7 @@ EZDXF
   0
 MLINE
   5
-80
+81
 330
 65
 100
@@ -5615,7 +5651,7 @@ Standard
   0
 HATCH
   5
-81
+82
 330
 65
 100
@@ -5689,7 +5725,7 @@ SOLID
   0
 HATCH
   5
-82
+83
 330
 65
 100
@@ -5783,7 +5819,7 @@ SOLID
   0
 HATCH
   5
-83
+84
 330
 65
 100
@@ -5861,7 +5897,7 @@ SOLID
   0
 HATCH
   5
-84
+85
 330
 65
 100
@@ -5925,7 +5961,7 @@ SOLID
   0
 HATCH
   5
-85
+86
 330
 65
 100
@@ -6027,7 +6063,7 @@ SOLID
   0
 POINT
   5
-86
+87
 330
 65
 100
@@ -6057,9 +6093,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-88
+89
 330
-87
+88
 100
 AcDbEntity
   8
@@ -6083,9 +6119,9 @@ NEST
   0
 INSERT
   5
-8A
+8B
 330
-87
+88
 100
 AcDbEntity
   8
@@ -6105,9 +6141,9 @@ SHAPES
   0
 INSERT
   5
-8C
+8D
 330
-87
+88
 100
 AcDbEntity
   8
@@ -6127,9 +6163,9 @@ SHAPES
   0
 LINE
   5
-8E
+8F
 330
-87
+88
 100
 AcDbEntity
   8
@@ -6151,9 +6187,9 @@ AcDbLine
   0
 TEXT
   5
-8F
+90
 330
-87
+88
 100
 AcDbEntity
   8
@@ -6183,9 +6219,9 @@ AcDbText
   0
 MTEXT
   5
-90
+91
 330
-87
+88
 100
 AcDbEntity
   8
@@ -6209,9 +6245,9 @@ AcDbMText
   0
 ENDBLK
   5
-89
+8A
 330
-87
+88
 100
 AcDbEntity
   8
@@ -6221,9 +6257,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-9F
+A0
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6247,9 +6283,9 @@ AcDbBlockBegin
   0
 LINE
   5
-A1
+A2
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6271,9 +6307,9 @@ AcDbLine
   0
 LINE
   5
-A2
+A3
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6295,9 +6331,9 @@ AcDbLine
   0
 INSERT
   5
-A3
+A4
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6321,9 +6357,9 @@ _ARCHTICK
   0
 INSERT
   5
-A5
+A6
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6345,9 +6381,9 @@ _ARCHTICK
   0
 LINE
   5
-A7
+A8
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6369,9 +6405,9 @@ AcDbLine
   0
 MTEXT
   5
-A8
+A9
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6395,9 +6431,9 @@ OpenSansCondensed-Light
   0
 POINT
   5
-A9
+AA
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6413,9 +6449,9 @@ AcDbPoint
   0
 POINT
   5
-AA
+AB
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6431,9 +6467,9 @@ AcDbPoint
   0
 POINT
   5
-AB
+AC
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6449,9 +6485,9 @@ AcDbPoint
   0
 ENDBLK
   5
-A0
+A1
 330
-9E
+9F
 100
 AcDbEntity
   8
@@ -6467,7 +6503,7 @@ ENTITIES
   0
 INSERT
   5
-91
+92
 330
 17
 100
@@ -6495,7 +6531,7 @@ NEST
   0
 INSERT
   5
-93
+94
 330
 17
 100
@@ -6521,7 +6557,7 @@ NEST
   0
 INSERT
   5
-95
+96
 330
 17
 100
@@ -6549,7 +6585,7 @@ NEST
   0
 INSERT
   5
-97
+98
 330
 17
 100
@@ -6585,7 +6621,7 @@ SHAPES
   0
 INSERT
   5
-99
+9A
 330
 17
 100
@@ -6607,7 +6643,7 @@ SHAPES
   0
 ATTRIB
   5
-9B
+9C
 330
 17
 100
@@ -6639,9 +6675,9 @@ ROOM
   0
 SEQEND
   5
-9A
+9B
 330
-99
+9A
 100
 AcDbEntity
   8
@@ -6649,7 +6685,7 @@ AcDbEntity
   0
 TEXT
   5
-9C
+9D
 330
 17
 100
@@ -6683,7 +6719,7 @@ AcDbText
   0
 DIMENSION
   5
-9D
+9E
 330
 17
 100
@@ -6753,7 +6789,7 @@ DSTYLE
   0
 INSERT
   5
-AC
+AD
 330
 17
 100
@@ -6773,7 +6809,7 @@ NEST
   0
 INSERT
   5
-AE
+AF
 330
 17
 100
@@ -6793,7 +6829,7 @@ SHAPES
   0
 LINE
   5
-B0
+B1
 330
 17
 100
@@ -6817,7 +6853,7 @@ AcDbLine
   0
 LINE
   5
-B1
+B2
 330
 17
 100
@@ -7831,7 +7867,7 @@ CREATED_BY_EZDXF
   3
 WRITTEN_BY_EZDXF
 350
-B4
+B5
   0
 DICTIONARYVAR
   5
@@ -7843,11 +7879,11 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-23T02:43:08.501331+00:00
+1.4.5 @ 2026-12-23T03:28:38.602754+00:00
   0
 DICTIONARYVAR
   5
-B4
+B5
 330
 2D
 100
@@ -7855,7 +7891,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-23T02:43:08.506982+00:00
+1.4.5 @ 2026-12-23T03:28:38.606603+00:00
   0
 ENDSEC
   0

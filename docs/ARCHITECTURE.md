@@ -1,6 +1,6 @@
 # SpaceTwin 아키텍처
 
-상태: STEP 01과 01-B 설계. "현재 있음"으로 표시한 부분 외에는 아직 구현하지 않았습니다.
+상태: STEP 01과 01-B 설계, STEP 03-A 구현. "현재 있음"으로 표시한 부분 외에는 아직 구현하지 않았습니다.
 
 01-B에서 CAD 기반 실내 공간 생성을 핵심 기능으로 추가했습니다. 기존 연구 기능(환경 물리, 가상실험, 예측 제어, 노출, HumanTwin 연계, 상호보정)은 그대로 유지합니다. CAD 처리는 [CAD_PIPELINE.md](CAD_PIPELINE.md), 화면 기준은 [DESIGN_GUIDELINES.md](DESIGN_GUIDELINES.md)에 있습니다.
 
@@ -103,12 +103,12 @@ SpaceTwin/
 │  │  ├─ control/             제어 후보와 예측        STEP 07
 │  │  ├─ exposure/            개인별 노출             STEP 08
 │  │  └─ calibration/         보정과 오차             STEP 10
-│  ├─ cad/                    화면과 무관한 도면 처리 STEP 03-A, 03-B
-│  │  ├─ dxf/                 스트림 방식 DXF 읽기
-│  │  ├─ profile/             레이어·블록 분류 규칙
-│  │  ├─ recognize/           벽, 개구부, 공간, 설비 인식
-│  │  ├─ edits/               사용자 수정 기록, 다시 불러오기
-│  │  └─ derive/              FloorPlan → Building
+│  ├─ cad/                    읽기, 펼치기, 정리, 목록 현재 있음
+│  │  ├─ dxf/                 스트림 방식 DXF 읽기    현재 있음
+│  │  ├─ profile/             레이어·블록 분류 규칙   STEP 03-B
+│  │  ├─ recognize/           벽, 개구부, 공간, 설비  STEP 03-B
+│  │  ├─ edits/               수정 기록, 다시 불러오기 STEP 03-C
+│  │  └─ derive/              FloorPlan → Building    STEP 03-G
 │  ├─ scene/                  FloorPlan → SVG, Three.js, GLB   STEP 03-D, 03-E
 │  ├─ presets/                아파트 등 기본 건물     STEP 03-F
 │  ├─ runtime/                워커, 실행기, 저장소    STEP 04, 06
@@ -116,7 +116,7 @@ SpaceTwin/
 │  └─ app/                    화면                    최소 상태 화면만 있음
 ├─ tests/                     Vitest
 ├─ tools/                     생성 스크립트
-│  └─ cad/                    DWG 변환, 일괄 인식(Node) STEP 03-A
+│  └─ cad/                    DWG 변환과 검사(Node)   현재 있음
 ├─ references/                원본 CAD, 디자인 자료   Git 제외, PC에만 있음
 └─ work/                      변환 결과, 분석 결과    Git 제외, PC에만 있음
 ```
